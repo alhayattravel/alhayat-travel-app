@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,43 +11,68 @@ import '../l10n/app_translations.dart';
 import '../models.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/push_service.dart';
+import '../site_data.dart';
 
-const currencies = ['AED', 'SAR', 'USD', 'EUR', 'TRY'];
+const Map<String, String> _tzCurrency = {
+  'Asia/Dubai': 'AED', 'Asia/Riyadh': 'SAR', 'Africa/Cairo': 'EGP', 'Europe/Istanbul': 'TRY', 'Asia/Kuwait': 'KWD',
+  'Asia/Qatar': 'QAR', 'Asia/Muscat': 'OMR', 'Asia/Bahrain': 'BHD', 'Asia/Amman': 'JOD', 'Europe/London': 'GBP',
+  'Asia/Baghdad': 'IQD', 'Asia/Beirut': 'USD', 'Africa/Casablanca': 'MAD', 'Asia/Kolkata': 'INR', 'Asia/Calcutta': 'INR',
+  'Europe/Paris': 'EUR', 'Europe/Berlin': 'EUR', 'Europe/Madrid': 'EUR', 'Europe/Rome': 'EUR', 'Asia/Karachi': 'PKR',
+  'Asia/Tashkent': 'UZS', 'Asia/Baku': 'AZN', 'Asia/Tbilisi': 'GEL', 'Asia/Bangkok': 'THB', 'Asia/Kuala_Lumpur': 'MYR',
+  'Africa/Tunis': 'TND', 'Africa/Algiers': 'DZD',
+};
 
 class AppState extends ChangeNotifier {
   AppState(this.auth, this.api);
   final AuthService auth;
   final ApiService api;
 
-  String lang = 'ar';
-  String currency = 'AED';
+  String lang = 'en';
+  String currency = 'USD';
+  String originCode = 'DXB';
+  Airport? _originPicked;
   User? user;
-  int tabIndex = 0; // التنقل السفلي
-  int searchTab = 0; // 0 طيران، 1 فنادق، 2 سيارات
-  Airport? prefillDest; // وجهة مقترحة من "استكشف" أو العروض
+  int tabIndex = 0;
   List<Map<String, dynamic>> saved = [];
   List<Map<String, dynamic>> recents = [];
+  List<Airport> recentAirports = [];
 
   SharedPreferences? _p;
   StreamSubscription<User?>? _sub;
 
-  Locale get locale => Locale(lang);
   bool get rtl => lang == 'ar';
   String t(String k) => Tr.get(lang, k);
 
   Future<void> init() async {
-    _p = await SharedPreferences.getInstance();
-    lang = _p!.getString('lang') ?? 'ar';
-    currency = _p!.getString('cur') ?? 'AED';
-    saved = _decode(_p!.getString('saved'));
-    recents = _decode(_p!.getString('recents'));
+    final p = await SharedPreferences.getInstance();
+    _p = p;
+    final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    lang = p.getString('lang') ?? (Tr.supported.contains(device) ? device : 'en');
+
+    // الاكتشاف التلقائي: المنطقة الزمنية → مدينة الانطلاق والعملة (ما لم يختر المستخدم).
+    var tz = '';
+    try {
+      tz = await FlutterTimezone.getLocalTimezone();
+    } catch (_) {}
+    currency = p.getString('cur') ?? _tzCurrency[tz] ?? 'USD';
+    final o = p.getString('origin');
+    if (o != null) {
+      try {
+        _originPicked = Airport.fromMap(Map<String, dynamic>.from(jsonDecode(o) as Map));
+      } catch (_) {}
+    }
+    originCode = _originPicked?.code ?? kTzAirport[tz] ?? 'DXB';
+
+    saved = _decode(p.getString('saved'));
+    recents = _decode(p.getString('recents'));
+    recentAirports = _decode(p.getString('airports')).map(Airport.fromMap).toList();
     user = auth.currentUser;
     _sub = auth.authChanges.listen((u) async {
       user = u;
-      if (u != null) await _pull(u.uid);
       notifyListeners();
+      if (u != null) await _pull(u.uid);
     });
-    if (user != null) await _pull(user!.uid);
   }
 
   @override
@@ -64,39 +90,42 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _persist() {
-    _p?.setString('saved', jsonEncode(saved));
-    _p?.setString('recents', jsonEncode(recents));
-    final u = user;
-    if (u != null) auth.saveUserData(u.uid, favorites: saved, recent: recents);
+  // ===== المدن =====
+  City? cityByCode(String code) {
+    for (final c in kCountries) {
+      for (final x in c.cities) {
+        if (x.code == code) return x;
+      }
+    }
+    return null;
   }
 
-  /// دمج بيانات السحابة مع المحلية عند تسجيل الدخول.
-  Future<void> _pull(String uid) async {
-    final d = await auth.loadUserData(uid);
-    if (d == null) return;
-    List<Map<String, dynamic>> conv(dynamic v) =>
-        v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
-    final cf = conv(d['app_favorites']);
-    final cr = conv(d['app_recent']);
-    final ids = saved.map((e) => e['id']).toSet();
-    for (final f in cf) {
-      if (!ids.contains(f['id'])) saved.add(f);
-    }
-    final seen = recents.map((e) => '${e['o']}${e['d']}${e['dep']}').toSet();
-    for (final r in cr) {
-      if (seen.add('${r['o']}${r['d']}${r['dep']}')) recents.add(r);
-    }
-    recents.sort((a, b) => ((b['ts'] ?? 0) as num).compareTo((a['ts'] ?? 0) as num));
-    if (recents.length > 10) recents = recents.sublist(0, 10);
-    _persist();
+  String cityName(String code) => cityByCode(code)?.name(lang) ?? (_originPicked?.code == code ? _originPicked!.title : code);
+
+  Airport get origin {
+    if (_originPicked?.code == originCode) return _originPicked!;
+    return Airport(code: originCode, city: cityName(originCode));
+  }
+
+  void setOrigin(Airport a) {
+    _originPicked = a;
+    originCode = a.code;
+    _p?.setString('origin', jsonEncode(a.toJson()));
     notifyListeners();
   }
 
+  void rememberAirport(Airport a) {
+    recentAirports.removeWhere((x) => x.code == a.code && x.type == a.type);
+    recentAirports.insert(0, a);
+    if (recentAirports.length > 6) recentAirports = recentAirports.sublist(0, 6);
+    _p?.setString('airports', jsonEncode(recentAirports.map((e) => e.toJson()).toList()));
+  }
+
   void setLang(String l) {
-    if (!Tr.supported.contains(l)) return;
+    if (!Tr.supported.contains(l) || l == lang) return;
     lang = l;
     _p?.setString('lang', l);
+    PushService.setLanguage(l);
     notifyListeners();
   }
 
@@ -111,59 +140,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void searchFor(Airport dest) {
-    prefillDest = dest;
-    searchTab = 0;
-    tabIndex = 0;
-    notifyListeners();
-  }
+  // ===== المفضلة والبحث الأخير =====
+  static String searchId(Map<String, dynamic> m) =>
+      '${m['o']}-${m['d']}-${m['dep']}-${m['ret'] ?? ''}-${m['cls'] ?? ''}-${(m['legs'] as List?)?.length ?? 1}';
 
-  void setSearchTab(int i) {
-    searchTab = i;
-    notifyListeners();
-  }
+  bool isSaved(Map<String, dynamic> m) => saved.any((e) => searchId(e) == searchId(m));
 
-  void clearPrefill() => prefillDest = null;
-
-  // ===== المفضلة =====
-  String offerId(String o, String d, String dep, String ret, String airline, double price) => '$o-$d-$dep-$ret-$airline-${price.round()}';
-
-  bool isSaved(String id) => saved.any((e) => e['id'] == id);
-
-  bool toggleSaved(Map<String, dynamic> item) {
-    final i = saved.indexWhere((e) => e['id'] == item['id']);
-    final added = i < 0;
-    if (added) {
-      saved.insert(0, item);
+  void toggleSaved(Map<String, dynamic> m) {
+    final id = searchId(m);
+    if (isSaved(m)) {
+      saved.removeWhere((e) => searchId(e) == id);
     } else {
-      saved.removeAt(i);
+      saved.insert(0, {...m, 'id': id});
     }
     _persist();
     notifyListeners();
-    return added;
   }
 
-  void removeSaved(String id) {
-    saved.removeWhere((e) => e['id'] == id);
-    _persist();
-    notifyListeners();
-  }
-
-  void addRecent(Map<String, dynamic> r) {
-    r['ts'] = DateTime.now().millisecondsSinceEpoch;
-    recents.removeWhere((e) => e['o'] == r['o'] && e['d'] == r['d'] && e['dep'] == r['dep'] && e['ret'] == r['ret']);
-    recents.insert(0, r);
+  void addRecent(Map<String, dynamic> m) {
+    final id = searchId(m);
+    recents.removeWhere((e) => searchId(e) == id);
+    recents.insert(0, {...m, 'ts': DateTime.now().millisecondsSinceEpoch});
     if (recents.length > 10) recents = recents.sublist(0, 10);
     _persist();
-    notifyListeners();
-  }
-
-  /// مسح البيانات المحلية بعد حذف الحساب.
-  void clearLocal() {
-    saved.clear();
-    recents.clear();
-    _p?.remove('saved');
-    _p?.remove('recents');
     notifyListeners();
   }
 
@@ -173,23 +172,49 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearLocal() {
+    saved.clear();
+    recents.clear();
+    _p?.remove('saved');
+    _p?.remove('recents');
+    notifyListeners();
+  }
+
+  void _persist() {
+    _p?.setString('saved', jsonEncode(saved));
+    _p?.setString('recents', jsonEncode(recents));
+    final u = user;
+    if (u != null) auth.saveUserData(u.uid, favorites: saved, recent: recents);
+  }
+
+  Future<void> _pull(String uid) async {
+    final d = await auth.loadUserData(uid);
+    if (d == null) return;
+    void merge(List<Map<String, dynamic>> into, dynamic v) {
+      if (v is! List) return;
+      final ids = into.map(searchId).toSet();
+      for (final e in v.whereType<Map>()) {
+        final m = Map<String, dynamic>.from(e);
+        if (ids.add(searchId(m))) into.add(m);
+      }
+    }
+
+    merge(saved, d['app_favorites']);
+    merge(recents, d['app_recent']);
+    if (recents.length > 10) recents = recents.sublist(0, 10);
+    _persist();
+    notifyListeners();
+  }
+
   // ===== تنسيق =====
-  String money(num price, [String? cur]) =>
-      '${NumberFormat.decimalPattern('en').format(price.round())} ${cur ?? currency}';
+  String number(num v) => NumberFormat.decimalPattern('en').format(v.round());
 
-  String duration(int? m) {
-    if (m == null || m <= 0) return '';
-    final h = m ~/ 60, n = m % 60;
-    final hs = {'ar': 'س', 'en': 'h', 'tr': 'sa'}[lang]!;
-    final ms = {'ar': 'د', 'en': 'm', 'tr': 'dk'}[lang]!;
-    return h > 0 ? '$h$hs${n > 0 ? ' $n$ms' : ''}' : '$n$ms';
+  String fromPrice(num price) {
+    final n = number(price);
+    if (lang == 'ar') return 'ابتداءً من $n $currency';
+    if (lang == 'tr') return "$n $currency'den başlayan";
+    return 'from $currency $n';
   }
 
-  String stops(int? n) {
-    if (n == null) return '';
-    if (n == 0) return t('direct');
-    return '$n ${n == 1 ? t('stop') : t('stops')}';
-  }
-
-  String dateLabel(DateTime d) => DateFormat('d MMM yyyy', lang == 'ar' ? 'ar' : lang).format(d);
+  String dateLabel(DateTime d) => DateFormat('EEE d MMM', lang).format(d);
 }

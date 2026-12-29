@@ -15,3 +15,9 @@ windows/
 key.properties
 google-services.json
 .idea/
+
+# signing keys - never commit
+*.jks
+*.keystore
+key.properties
+signing-secrets*.txt

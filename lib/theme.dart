@@ -1,0 +1,31 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+const Color kBg = Color(0xFF070D1E);
+const Color kNavy = Color(0xFF0A1128);
+const Color kCard = Color(0xFF0D1527);
+const Color kField = Color(0xFF111A36);
+const Color kLine = Color(0xFF24304D);
+const Color kGold = Color(0xFFD4AF37);
+const Color kSky = Color(0xFF38BDF8);
+const Color kMuted = Color(0xFF94A3B8);
+
+ThemeData appTheme() {
+  final base = ThemeData.dark(useMaterial3: true);
+  OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c));
+  return base.copyWith(
+    scaffoldBackgroundColor: kBg,
+    colorScheme: const ColorScheme.dark(primary: kGold, onPrimary: kNavy, secondary: kGold, onSecondary: kNavy, surface: kNavy, onSurface: Colors.white),
+    textTheme: GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: Colors.white, displayColor: Colors.white),
+    appBarTheme: const AppBarTheme(backgroundColor: kNavy, foregroundColor: Colors.white, elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: kField,
+      hintStyle: const TextStyle(color: kMuted),
+      border: border(kLine),
+      enabledBorder: border(kLine),
+      focusedBorder: border(kGold),
+    ),
+    snackBarTheme: const SnackBarThemeData(backgroundColor: kField, contentTextStyle: TextStyle(color: Colors.white)),
+  );
+}

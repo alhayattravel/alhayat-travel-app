@@ -1,31 +1,30 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models.dart';
+import '../site_data.dart';
 import '../state/app_state.dart';
+import '../theme.dart';
 
-const Color kNavy = Color(0xFF0A1128);
-const Color kGold = Color(0xFFD4AF37);
-const Color kCard = Color(0xFF111C3D);
-const Color kLine = Color(0xFF223062);
-const Color kMuted = Color(0xFF9AA6C7);
+/// بطاقة بنفس تنسيق .c / .al-card في الموقع.
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.gold = false, this.onTap});
+  final Widget child;
+  final EdgeInsets padding;
+  final bool gold;
+  final VoidCallback? onTap;
 
-/// فتح الروابط الخارجية في Custom Tabs (تبقى داخل التطبيق قدر الإمكان).
-Future<void> openUrl(BuildContext context, Uri uri) async {
-  var ok = false;
-  try {
-    ok = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-  } catch (_) {}
-  if (!ok) {
-    try {
-      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
-  if (!ok && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.read<AppState>().t('err_generic'))));
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: gold ? kNavy : kCard,
+      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: gold ? kGold.withValues(alpha: .4) : Colors.white10)),
+      child: InkWell(borderRadius: radius, onTap: onTap, child: Padding(padding: padding, child: child)),
+    );
   }
 }
 
@@ -39,11 +38,12 @@ class GoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     final child = loading
-        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: kNavy))
-        : Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-            Flexible(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), overflow: TextOverflow.ellipsis)),
+        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: kGold))
+        : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (icon != null) ...[FaIcon(icon, size: 16), const SizedBox(width: 10)],
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
           ]);
     return SizedBox(
       width: double.infinity,
@@ -51,41 +51,17 @@ class GoldButton extends StatelessWidget {
       child: outlined
           ? OutlinedButton(
               onPressed: loading ? null : onPressed,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kGold,
-                side: const BorderSide(color: kGold),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: child,
-            )
-          : ElevatedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: kGold, side: const BorderSide(color: kGold), shape: shape),
+              child: child)
+          : FilledButton(
               onPressed: loading ? null : onPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kGold,
-                foregroundColor: kNavy,
-                disabledBackgroundColor: kGold.withValues(alpha: .6),
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: child,
-            ),
+              style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, shape: shape),
+              child: child),
     );
   }
 }
 
-class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
-  final Widget child;
-  final EdgeInsets padding;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
-        child: child,
-      );
-}
-
-/// حقل بشكل زر (اختيار مطار/تاريخ/ركاب) بعنوان صغير وقيمة.
+/// حقل بعنوان صغير وأيقونة ذهبية.
 class PickField extends StatelessWidget {
   const PickField({super.key, required this.label, required this.value, required this.icon, required this.onTap, this.placeholder = ''});
   final String label;
@@ -97,232 +73,85 @@ class PickField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final has = value != null && value!.isNotEmpty;
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-        child: Row(children: [
-          Icon(icon, color: kGold, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(color: kMuted, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(has ? value! : placeholder,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: has ? Colors.white : kMuted, fontSize: 15, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-Future<DateTime?> pickDate(BuildContext context, {DateTime? initial, DateTime? first}) {
-  final s = context.read<AppState>();
-  final now = DateTime.now();
-  final f = first ?? DateTime(now.year, now.month, now.day);
-  var init = initial ?? f;
-  if (init.isBefore(f)) init = f;
-  return showDatePicker(
-    context: context,
-    initialDate: init,
-    firstDate: f,
-    lastDate: DateTime(now.year + 1, now.month, now.day),
-    locale: s.locale,
-    builder: (ctx, child) => Theme(
-      data: Theme.of(ctx).copyWith(
-        colorScheme: const ColorScheme.dark(primary: kGold, onPrimary: kNavy, surface: kCard, onSurface: Colors.white),
-        dialogTheme: const DialogThemeData(backgroundColor: kCard),
-      ),
-      child: child!,
-    ),
-  );
-}
-
-/// نافذة اختيار مطار/مدينة مع بحث مباشر عبر الـ Worker.
-Future<Airport?> pickAirport(BuildContext context, {bool citiesOnly = false}) {
-  return showModalBottomSheet<Airport>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: kCard,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (_) => _AirportSheet(citiesOnly: citiesOnly),
-  );
-}
-
-class _AirportSheet extends StatefulWidget {
-  const _AirportSheet({required this.citiesOnly});
-  final bool citiesOnly;
-  @override
-  State<_AirportSheet> createState() => _AirportSheetState();
-}
-
-class _AirportSheetState extends State<_AirportSheet> {
-  final _c = TextEditingController();
-  Timer? _deb;
-  List<Airport> _items = [];
-  bool _loading = false;
-  bool _error = false;
-  int _seq = 0;
-
-  @override
-  void dispose() {
-    _deb?.cancel();
-    _c.dispose();
-    super.dispose();
-  }
-
-  void _onChanged(String v) {
-    _deb?.cancel();
-    if (v.trim().length < 2) {
-      setState(() {
-        _items = [];
-        _loading = false;
-        _error = false;
-      });
-      return;
-    }
-    _deb = Timer(const Duration(milliseconds: 280), () => _search(v));
-  }
-
-  Future<void> _search(String v) async {
-    final my = ++_seq;
-    setState(() {
-      _loading = true;
-      _error = false;
-    });
-    final s = context.read<AppState>();
-    try {
-      var r = await s.api.places(v, s.lang);
-      if (widget.citiesOnly) {
-        final c = r.where((a) => a.type == 'city').toList();
-        r = c.isNotEmpty ? c : r;
-      }
-      if (my == _seq && mounted) setState(() => _items = r);
-    } catch (_) {
-      if (my == _seq && mounted) setState(() => _error = true);
-    } finally {
-      if (my == _seq && mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final h = MediaQuery.of(context).size.height * .85;
-    return Directionality(
-      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: SizedBox(
-          height: h,
-          child: Column(children: [
-            const SizedBox(height: 10),
-            Container(width: 44, height: 4, decoration: BoxDecoration(color: kLine, borderRadius: BorderRadius.circular(4))),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _c,
-                autofocus: true,
-                onChanged: _onChanged,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: s.t('search_airport_hint'),
-                  prefixIcon: const Icon(Icons.search, color: kGold),
-                  suffixIcon: _loading ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kGold))) : null,
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: kMuted, fontSize: 11.5)),
+      const SizedBox(height: 4),
+      Material(
+        color: kField,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: kLine)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 50,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                FaIcon(icon, size: 16, color: kGold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(has ? value! : placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, fontWeight: has ? FontWeight.w700 : FontWeight.w400, color: has ? Colors.white : kMuted)),
                 ),
-              ),
+              ]),
             ),
-            Expanded(
-              child: _error
-                  ? Center(child: Text(s.t('load_error'), style: const TextStyle(color: kMuted)))
-                  : ListView.separated(
-                      itemCount: _items.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1, color: kLine),
-                      itemBuilder: (_, i) {
-                        final a = _items[i];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: kNavy,
-                            child: Icon(a.type == 'airport' ? Icons.flight : Icons.location_city, color: kGold, size: 20),
-                          ),
-                          title: Text(a.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                          subtitle: a.subtitle.isEmpty ? null : Text(a.subtitle, style: const TextStyle(color: kMuted, fontSize: 12)),
-                          trailing: Text(a.code, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
-                          onTap: () => Navigator.pop(context, a),
-                        );
-                      },
-                    ),
-            ),
-          ]),
+          ),
         ),
       ),
-    );
+    ]);
   }
 }
 
-/// عدّاد (+/-) للركاب والغرف.
-class Stepper2 extends StatelessWidget {
-  const Stepper2({super.key, required this.label, required this.value, required this.onChanged, this.min = 0, this.max = 9});
-  final String label;
-  final int value, min, max;
-  final ValueChanged<int> onChanged;
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, this.icon, {super.key, this.color = kGold});
+  final String text;
+  final IconData icon;
+  final Color color;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15))),
-          IconButton(onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove_circle_outline), color: kGold),
-          SizedBox(width: 28, child: Center(child: Text('$value', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)))),
-          IconButton(onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add_circle_outline), color: kGold),
+          FaIcon(icon, size: 16, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
         ]),
       );
 }
 
-class AirlineLogo extends StatelessWidget {
-  const AirlineLogo(this.code, {super.key, this.size = 40});
-  final String code;
-  final double size;
+/// الشعار + الاسم الذهبي المتدرج (كما في هيدر الموقع).
+class Brand extends StatelessWidget {
+  const Brand({super.key, this.size = 36, this.fontSize = 17});
+  final double size, fontSize;
   @override
-  Widget build(BuildContext context) {
-    final c = code.replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(10)),
-      child: const Icon(Icons.flight, color: kGold, size: 20),
-    );
-    if (c.isEmpty) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: size,
-        height: size,
-        color: Colors.white,
-        padding: const EdgeInsets.all(3),
-        child: Image.network('https://pics.avs.io/80/80/${c.substring(0, c.length > 3 ? 3 : c.length)}.png',
-            errorBuilder: (_, __, ___) => const Icon(Icons.flight, color: kNavy, size: 20)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.asset('assets/logo.png', height: size, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: ShaderMask(
+            shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFDE68A), Color(0xFFFBBF24), Color(0xFFF59E0B)]).createShader(r),
+            child: Text('ALHAYAT TRAVEL',
+                maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w900, color: Colors.white)),
+          ),
+        ),
+      ]);
 }
 
-/// أزرار تبديل اللغة والعملة (تُستخدم في الشريط العلوي).
-class LangCurrencyActions extends StatelessWidget {
-  const LangCurrencyActions({super.key});
+/// أزرار اللغة والعملة في الهيدر.
+class HeaderActions extends StatelessWidget {
+  const HeaderActions({super.key});
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return Row(mainAxisSize: MainAxisSize.min, children: [
       PopupMenuButton<String>(
         tooltip: s.t('language'),
-        color: kCard,
-        icon: const Icon(Icons.language, color: kGold),
+        color: kNavy,
+        icon: const FaIcon(FontAwesomeIcons.globe, size: 18, color: kSky),
         onSelected: s.setLang,
         itemBuilder: (_) => const [
           PopupMenuItem(value: 'ar', child: Text('العربية')),
@@ -330,18 +159,188 @@ class LangCurrencyActions extends StatelessWidget {
           PopupMenuItem(value: 'tr', child: Text('Türkçe')),
         ],
       ),
-      PopupMenuButton<String>(
-        tooltip: s.t('currency'),
-        color: kCard,
-        onSelected: s.setCurrency,
-        child: Container(
-          margin: const EdgeInsetsDirectional.only(end: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(border: Border.all(color: kGold), borderRadius: BorderRadius.circular(10)),
-          child: Text(s.currency, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 13)),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+              foregroundColor: kGold, side: const BorderSide(color: kLine), padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 36)),
+          onPressed: () async {
+            final c = await pickCurrency(context);
+            if (c != null) s.setCurrency(c);
+          },
+          icon: const FaIcon(FontAwesomeIcons.coins, size: 14),
+          label: Text(s.currency, style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
-        itemBuilder: (_) => [for (final c in currencies) PopupMenuItem(value: c, child: Text(c))],
       ),
     ]);
   }
+}
+
+Future<T?> goldSheet<T>(BuildContext context, Widget child, {bool tall = false}) => showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kNavy,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)), side: BorderSide(color: kGold)),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: SafeArea(child: tall ? SizedBox(height: MediaQuery.of(ctx).size.height * .82, child: child) : SingleChildScrollView(child: child)),
+      ),
+    );
+
+Future<String?> pickCurrency(BuildContext context) => goldSheet<String>(context, const _CurrencySheet(), tall: true);
+
+class _CurrencySheet extends StatefulWidget {
+  const _CurrencySheet();
+  @override
+  State<_CurrencySheet> createState() => _CurrencySheetState();
+}
+
+class _CurrencySheetState extends State<_CurrencySheet> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final i = s.lang == 'ar' ? 0 : 1;
+    final list = kCurrencies.where((c) {
+      final n = kCurrencyNames[c] ?? const ['', ''];
+      return q.isEmpty || '$c ${n[0]} ${n[1]}'.toLowerCase().contains(q.toLowerCase());
+    }).toList();
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TextField(
+            onChanged: (v) => setState(() => q = v.trim()),
+            decoration: InputDecoration(hintText: s.t('search_currency'), prefixIcon: const Icon(Icons.search, color: kGold))),
+      ),
+      Expanded(
+        child: ListView.builder(
+          itemCount: list.length,
+          itemBuilder: (_, k) => ListTile(
+            leading: Text(list[k], style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+            title: Text(kCurrencyNames[list[k]]?[i] ?? list[k]),
+            trailing: list[k] == s.currency ? const Icon(Icons.check, color: kGold) : null,
+            onTap: () => Navigator.pop(context, list[k]),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+Future<Airport?> pickAirport(BuildContext context) => goldSheet<Airport>(context, const _AirportSheet(), tall: true);
+
+class _AirportSheet extends StatefulWidget {
+  const _AirportSheet();
+  @override
+  State<_AirportSheet> createState() => _AirportSheetState();
+}
+
+class _AirportSheetState extends State<_AirportSheet> {
+  Timer? _deb;
+  List<Airport>? _items;
+  bool _loading = false, _error = false;
+  int _seq = 0;
+
+  @override
+  void dispose() {
+    _deb?.cancel();
+    super.dispose();
+  }
+
+  void _changed(String v) {
+    _deb?.cancel();
+    final my = ++_seq;
+    if (v.trim().length < 2) {
+      setState(() {
+        _items = null;
+        _loading = false;
+        _error = false;
+      });
+      return;
+    }
+    _deb = Timer(const Duration(milliseconds: 250), () async {
+      final s = context.read<AppState>();
+      setState(() {
+        _loading = true;
+        _error = false;
+      });
+      try {
+        final r = await s.api.places(v, s.lang);
+        if (mounted && my == _seq) setState(() => _items = r);
+      } catch (_) {
+        if (mounted && my == _seq) setState(() => _error = true);
+      }
+      if (mounted && my == _seq) setState(() => _loading = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    Widget tile(Airport a, IconData i) => ListTile(
+          leading: FaIcon(i, size: 17, color: kGold),
+          title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: a.subtitle.isEmpty ? null : Text(a.subtitle, style: const TextStyle(color: kMuted, fontSize: 12)),
+          trailing: Text(a.code, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+          onTap: () {
+            s.rememberAirport(a);
+            Navigator.pop(context, a);
+          },
+        );
+    Widget head(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(t, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)));
+    final popular = [
+      for (final code in ['DXB', 'RUH', 'JED', 'CAI', 'IST', 'DOH', 'KWI', 'AMM', 'LON', 'BKK', 'TBS', 'MLE']) Airport(code: code, city: s.cityName(code))
+    ];
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TextField(
+          autofocus: true,
+          onChanged: _changed,
+          decoration: InputDecoration(hintText: s.t('search_airport_hint'), prefixIcon: const Icon(Icons.search, color: kGold)),
+        ),
+      ),
+      if (_loading) const LinearProgressIndicator(color: kGold, minHeight: 2),
+      Expanded(
+        child: _error
+            ? Center(child: Text(s.t('load_error'), textAlign: TextAlign.center))
+            : ListView(children: [
+                if (_items != null) ...[
+                  if (_items!.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(s.t('no_match'), textAlign: TextAlign.center)),
+                  for (final a in _items!) tile(a, a.type == 'airport' ? FontAwesomeIcons.plane : FontAwesomeIcons.city),
+                ] else ...[
+                  if (s.recentAirports.isNotEmpty) head(s.t('recent')),
+                  for (final a in s.recentAirports) tile(a, FontAwesomeIcons.clockRotateLeft),
+                  head(s.t('popular')),
+                  for (final a in popular) tile(a, FontAwesomeIcons.locationDot),
+                ],
+              ]),
+      ),
+    ]);
+  }
+}
+
+/// عدّاد الركاب والغرف.
+class Counter extends StatelessWidget {
+  const Counter({super.key, required this.label, required this.value, required this.onChanged, this.min = 0, this.max = 9, this.hint});
+  final String label;
+  final String? hint;
+  final int value, min, max;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (hint != null) Text(hint!, style: const TextStyle(color: kMuted, fontSize: 11)),
+            ]),
+          ),
+          IconButton(onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove_circle_outline), color: kGold),
+          SizedBox(width: 28, child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          IconButton(onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add_circle), color: kGold),
+        ]),
+      );
 }

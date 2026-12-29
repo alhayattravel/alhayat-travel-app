@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// أخطاء مفهومة تُترجَم في الواجهة عبر المفتاح.
 class AuthFailure implements Exception {
   final String key;
-  AuthFailure(this.key);
+  final String? detail; // الكود الدقيق للخطأ
+  AuthFailure(this.key, [this.detail]);
 }
 
 class AuthService {
@@ -15,7 +17,8 @@ class AuthService {
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
-  final GoogleSignIn _google = GoogleSignIn();
+  static const String webClientId = '990194431037-ntdai6l3ggvcat1hd0c19bqdi0snc47q.apps.googleusercontent.com';
+  final GoogleSignIn _google = GoogleSignIn(serverClientId: webClientId, scopes: const ['email']);
 
   Stream<User?> get authChanges => firebaseReady ? _auth.authStateChanges() : const Stream.empty();
   User? get currentUser => firebaseReady ? _auth.currentUser : null;
@@ -40,7 +43,20 @@ class AuthService {
       }
     }
     debugPrint('auth error: $e');
-    return AuthFailure('err_generic');
+    if (e is PlatformException) {
+      final raw = '${e.code} ${e.message ?? ''}';
+      final m = RegExp(r'ApiException: (\d+)').firstMatch(raw);
+      final code = m?.group(1);
+      final key = switch (code) {
+        '10' => 'err_google_sha',
+        '7' => 'err_network',
+        '12500' => 'err_google_config',
+        _ => 'err_google',
+      };
+      return AuthFailure(key, code == null ? raw : 'ApiException $code • ${e.code}');
+    }
+    if (e is FirebaseException) return AuthFailure('err_generic', '${e.plugin}/${e.code}: ${e.message ?? ''}');
+    return AuthFailure('err_generic', '$e');
   }
 
   void _need() {
@@ -94,6 +110,7 @@ class AuthService {
       final acc = await _google.signIn();
       if (acc == null) return false; // أُلغي
       final auth = await acc.authentication;
+      if (auth.idToken == null) throw AuthFailure('err_google_config', 'idToken = null (serverClientId)');
       final cred = GoogleAuthProvider.credential(accessToken: auth.accessToken, idToken: auth.idToken);
       final c = await _auth.signInWithCredential(cred);
       if (c.user != null) await _ensureUserDoc(c.user!);

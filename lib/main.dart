@@ -1,51 +1,99 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
-import 'screens/explore_screen.dart';
+import 'screens/account_screen.dart';
+import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/profile_screen.dart';
-import 'screens/saved_screen.dart';
+import 'screens/web_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
+import 'services/push_service.dart';
 import 'state/app_state.dart';
-import 'widgets/common.dart';
+import 'theme.dart';
+
+final navigatorKey = GlobalKey<NavigatorState>();
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  var firebaseReady = false;
-  try {
-    await Firebase.initializeApp(); // يقرأ google-services.json
-    firebaseReady = true;
-  } catch (e) {
-    debugPrint('Firebase init failed: $e');
-  }
-  await initializeDateFormatting();
-  final state = AppState(AuthService(firebaseReady), ApiService());
-  await state.init();
-  runApp(ChangeNotifierProvider.value(value: state, child: const AlhayatApp()));
+  runApp(const Bootstrap());
 }
 
-ThemeData _theme() {
-  final base = ThemeData.dark(useMaterial3: true);
-  return base.copyWith(
-    scaffoldBackgroundColor: kNavy,
-    colorScheme: const ColorScheme.dark(primary: kGold, onPrimary: kNavy, secondary: kGold, surface: kCard),
-    textTheme: GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: Colors.white, displayColor: Colors.white),
-    appBarTheme: const AppBarTheme(backgroundColor: kNavy, foregroundColor: Colors.white, elevation: 0, centerTitle: false),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: kNavy,
-      hintStyle: const TextStyle(color: kMuted),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLine)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLine)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kGold)),
-    ),
-    snackBarTheme: const SnackBarThemeData(backgroundColor: kCard, contentTextStyle: TextStyle(color: Colors.white)),
-  );
+/// شاشة البداية بالشعار أثناء التهيئة.
+class Bootstrap extends StatefulWidget {
+  const Bootstrap({super.key});
+  @override
+  State<Bootstrap> createState() => _BootstrapState();
+}
+
+class _BootstrapState extends State<Bootstrap> {
+  AppState? state;
+  bool firebaseReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final minimum = Future<void>.delayed(const Duration(milliseconds: 1200));
+    try {
+      await Firebase.initializeApp();
+      firebaseReady = true;
+    } catch (e) {
+      debugPrint('Firebase init failed: $e');
+    }
+    await initializeDateFormatting();
+    final s = AppState(AuthService(firebaseReady), ApiService());
+    await s.init();
+    await minimum;
+    if (!mounted) return;
+    setState(() => state = s);
+    if (firebaseReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        PushService.init(
+          messenger: messengerKey,
+          lang: s.lang,
+          openLabel: s.t('open'),
+          open: (url, title) => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => WebScreen(url: url, title: title))),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    if (s == null) {
+      return MaterialApp(debugShowCheckedModeBanner: false, theme: appTheme(), home: const _Splash());
+    }
+    return ChangeNotifierProvider.value(value: s, child: const AlhayatApp());
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: kNavy,
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.asset('assets/logo.png', width: 140, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+            const SizedBox(height: 18),
+            const Text('ALHAYAT TRAVEL', style: TextStyle(color: kGold, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const SizedBox(height: 28),
+            const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: kGold)),
+          ]),
+        ),
+      );
 }
 
 class AlhayatApp extends StatelessWidget {
@@ -53,12 +101,14 @@ class AlhayatApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
+    final lang = context.select<AppState, String>((s) => s.lang);
     return MaterialApp(
       title: 'ALHAYAT TRAVEL',
       debugShowCheckedModeBanner: false,
-      theme: _theme(),
-      locale: s.locale,
+      navigatorKey: navigatorKey,
+      scaffoldMessengerKey: messengerKey,
+      theme: appTheme(),
+      locale: Locale(lang),
       supportedLocales: const [Locale('ar'), Locale('en'), Locale('tr')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -70,30 +120,53 @@ class AlhayatApp extends StatelessWidget {
   }
 }
 
-class MainShell extends StatelessWidget {
+class MainShell extends StatefulWidget {
   const MainShell({super.key});
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  final Set<int> visited = {0};
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    const pages = [HomeScreen(), SavedScreen(), ExploreScreen(), ProfileScreen()];
+    final i = s.tabIndex;
+    visited.add(i);
+    Widget page(int k) {
+      if (!visited.contains(k)) return const SizedBox.shrink(); // تحميل كسول
+      return switch (k) {
+        0 => const HomeScreen(),
+        1 => const FavoritesScreen(),
+        2 => WebScreen(title: s.t('deals'), sitePage: 'drops', embedded: true),
+        3 => WebScreen(title: s.t('articles'), sitePage: 'articles', embedded: true),
+        _ => const AccountScreen(),
+      };
+    }
+
+    NavigationDestination item(IconData icon, String key) =>
+        NavigationDestination(icon: FaIcon(icon, size: 19, color: kMuted), selectedIcon: FaIcon(icon, size: 19, color: kSky), label: s.t(key));
+
     return Scaffold(
-      body: IndexedStack(index: s.tabIndex, children: pages),
+      body: IndexedStack(index: i, children: [for (var k = 0; k < 5; k++) page(k)]),
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarThemeData(
-          backgroundColor: kCard,
-          indicatorColor: kGold,
-          iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(color: st.contains(WidgetState.selected) ? kNavy : kMuted)),
-          labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: st.contains(WidgetState.selected) ? kGold : kMuted)),
+          backgroundColor: kBg,
+          indicatorColor: kField,
+          height: 68,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+              (st) => TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: st.contains(WidgetState.selected) ? kSky : kMuted)),
         ),
         child: NavigationBar(
-          selectedIndex: s.tabIndex,
+          selectedIndex: i,
           onDestinationSelected: s.goTab,
           destinations: [
-            NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: s.t('nav_home')),
-            NavigationDestination(icon: const Icon(Icons.star_border), selectedIcon: const Icon(Icons.star), label: s.t('nav_saved')),
-            NavigationDestination(icon: const Icon(Icons.explore_outlined), selectedIcon: const Icon(Icons.explore), label: s.t('nav_explore')),
-            NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: s.t('nav_profile')),
+            item(FontAwesomeIcons.house, 'nav_home'),
+            item(FontAwesomeIcons.heart, 'nav_saved'),
+            item(FontAwesomeIcons.tags, 'deals'),
+            item(FontAwesomeIcons.newspaper, 'articles'),
+            item(FontAwesomeIcons.user, 'nav_profile'),
           ],
         ),
       ),
