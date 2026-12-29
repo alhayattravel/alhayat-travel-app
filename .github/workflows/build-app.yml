@@ -20,15 +20,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.35.7"
           cache: true
 
-      # 1) إنشاء مجلدات المشروع الأصلية (android) بحزمة com.alhayattravels.app
-      - name: Create native project (flutter create)
+      - name: Create Android project
         run: |
           flutter create --platforms=android --org com.alhayattravels --project-name app .
           rm -rf test
 
-      # 2) google-services.json من GitHub Secret (Base64) أو من الملف الموجود في المستودع
       - name: Add google-services.json
         env:
           GSJ_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -38,109 +37,114 @@ jobs:
           elif [ -f google-services.json ]; then
             cp google-services.json android/app/google-services.json
           else
-            echo "::error::Missing google-services.json. Add secret GOOGLE_SERVICES_JSON_BASE64." && exit 1
+            echo "::error::Missing secret GOOGLE_SERVICES_JSON_BASE64"
+            exit 1
           fi
 
-      # 3) تفعيل إضافة Google Services و minSdk 23 (مطلوب لـ Firebase)
       - name: Patch Gradle files
         run: |
-          python3 - <<'PY'
-          import re, pathlib
-          # settings
-          for name in ("android/settings.gradle.kts", "android/settings.gradle"):
-              p = pathlib.Path(name)
-              if not p.exists(): continue
-              s = p.read_text()
-              if "com.google.gms.google-services" not in s:
-                  if name.endswith(".kts"):
-                      s = re.sub(r'(id\("org\.jetbrains\.kotlin\.android"\)[^\n]*\n)',
-                                 r'\1    id("com.google.gms.google-services") version "4.4.2" apply false\n', s, count=1)
-                  else:
-                      s = re.sub(r'(id "org\.jetbrains\.kotlin\.android"[^\n]*\n)',
-                                 r'\1    id "com.google.gms.google-services" version "4.4.2" apply false\n', s, count=1)
-              p.write_text(s)
-          # app build
-          for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
-              p = pathlib.Path(name)
-              if not p.exists(): continue
-              s = p.read_text()
-              if "com.google.gms.google-services" not in s:
-                  if name.endswith(".kts"):
-                      s = re.sub(r'(id\("dev\.flutter\.flutter-gradle-plugin"\)[^\n]*\n)',
-                                 r'\1    id("com.google.gms.google-services")\n', s, count=1)
-                  else:
-                      s = re.sub(r'(id "dev\.flutter\.flutter-gradle-plugin"[^\n]*\n)',
-                                 r'\1    id "com.google.gms.google-services"\n', s, count=1)
-              s = re.sub(r'minSdk(Version)?\s*=\s*flutter\.minSdkVersion', 'minSdk = 23', s)
-              s = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 23', s)
-              if name.endswith(".kts") and "KS_PATH" not in s:
-                  s += '''
+          cat > "$RUNNER_TEMP/patch_gradle.py" <<'PY'
+          import pathlib, re
 
-// توقيع النسخة (اختياري): يُفعَّل فقط عند وجود Secrets الخاصة بالمفتاح
-if (System.getenv("KS_PATH") != null) {
-    android {
-        signingConfigs {
-            create("upload") {
-                storeFile = file(System.getenv("KS_PATH"))
-                storePassword = System.getenv("KS_PASS")
-                keyAlias = System.getenv("KS_ALIAS")
-                keyPassword = System.getenv("KS_KEYPASS")
-            }
-        }
-        buildTypes {
-            getByName("release") {
-                signingConfig = signingConfigs.getByName("upload")
-            }
-        }
-    }
-}
-'''
+          def patch(path, pattern, line):
+              p = pathlib.Path(path)
+              s = p.read_text()
+              if "com.google.gms.google-services" not in s:
+                  s, n = re.subn(pattern, lambda m: m.group(0) + line + "\n", s, count=1)
+                  if n != 1:
+                      raise SystemExit("Could not patch " + path)
               p.write_text(s)
+
+          patch("android/settings.gradle.kts",
+                r'[ \t]*id\("com\.android\.application"\)[^\n]*\n',
+                '    id("com.google.gms.google-services") version "4.4.2" apply false')
+          patch("android/app/build.gradle.kts",
+                r'[ \t]*id\("com\.android\.application"\)[^\n]*\n',
+                '    id("com.google.gms.google-services")')
+
+          app = pathlib.Path("android/app/build.gradle.kts")
+          s = app.read_text()
+          s = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion',
+                     'minSdk = maxOf(23, flutter.minSdkVersion)', s)
+          signing = [
+              '',
+              'if (System.getenv("KS_PATH") != null) {',
+              '    android {',
+              '        signingConfigs {',
+              '            create("upload") {',
+              '                storeFile = file(System.getenv("KS_PATH"))',
+              '                storePassword = System.getenv("KS_PASS")',
+              '                keyAlias = System.getenv("KS_ALIAS")',
+              '                keyPassword = System.getenv("KS_KEYPASS")',
+              '            }',
+              '        }',
+              '        buildTypes {',
+              '            getByName("release") {',
+              '                signingConfig = signingConfigs.getByName("upload")',
+              '            }',
+              '        }',
+              '    }',
+              '}',
+          ]
+          if "KS_PATH" not in s:
+              s += "\n".join(signing) + "\n"
+          app.write_text(s)
           PY
-          grep -n "google-services" android/settings.gradle* android/app/build.gradle* || true
+          python3 "$RUNNER_TEMP/patch_gradle.py"
 
-      # 4) صلاحية الإنترنت وروابط الفتح الخارجي (url_launcher) في AndroidManifest
-      - name: Patch AndroidManifest (queries + label)
+      - name: Patch AndroidManifest
         run: |
-          python3 - <<'PY'
-          import pathlib
+          cat > "$RUNNER_TEMP/patch_manifest.py" <<'PY'
+          import pathlib, re
+
           p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          if "<queries>" not in s:
-              s = s.replace("<application", '''<uses-permission android:name="android.permission.INTERNET"/>
-    <queries>
-        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
-        <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
-    </queries>
-    <application''', 1)
-          import re
+          intents = [
+              '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>',
+              '        <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>',
+          ]
+          if 'android:scheme="https"' not in s:
+              block = "\n".join(intents)
+              if "<queries>" in s:
+                  s = s.replace("<queries>", "<queries>\n" + block, 1)
+              else:
+                  s = s.replace("<application", "<queries>\n" + block + "\n    </queries>\n    <application", 1)
+          if "android.permission.INTERNET" not in s:
+              s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
           s = re.sub(r'android:label="[^"]*"', 'android:label="ALHAYAT TRAVEL"', s, count=1)
           p.write_text(s)
           PY
+          python3 "$RUNNER_TEMP/patch_manifest.py"
 
-      # 5) مفتاح التوقيع (اختياري - ضروري لرفع AAB على Google Play)
       - name: Prepare signing key (optional)
         env:
           KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS_IN: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS_IN: ${{ secrets.KEY_ALIAS }}
+          KS_KEYPASS_IN: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-            echo "KS_PATH=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV
-            echo "KS_PASS=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
-            echo "KS_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
-            echo "KS_KEYPASS=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+            echo "KS_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "KS_PASS=$KS_PASS_IN" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=$KS_ALIAS_IN" >> "$GITHUB_ENV"
+            echo "KS_KEYPASS=$KS_KEYPASS_IN" >> "$GITHUB_ENV"
           else
-            echo "No keystore secret: building with debug signing (fine for testing, NOT for Play)."
+            echo "No keystore secret: using debug signing (testing only)."
           fi
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
       - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-app-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
       - run: flutter build appbundle --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: alhayat-app-release
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+          name: alhayat-app-aab
+          path: build/app/outputs/bundle/release/app-release.aab
