@@ -152,7 +152,7 @@ jobs:
       - name: Prepare signing key (optional)
         env:
           KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
-          KS_PASS_IN: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_PASS_IN: ${{ secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
           KS_ALIAS_IN: ${{ secrets.KEY_ALIAS }}
           KS_KEYPASS_IN: ${{ secrets.KEY_PASSWORD }}
         run: |
@@ -169,19 +169,54 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Install image tools (Pillow)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil
+
       - name: Logo and launcher icons
         run: |
           mkdir -p assets
           if [ ! -s assets/logo.png ]; then
+            echo "assets/logo.png not found in the repository, downloading it from the website."
             curl -fsSL --retry 3 -A "Mozilla/5.0 (ALHAYAT build)" https://alhayattravels.com/logo.png -o assets/logo.png || true
           fi
-          if ! identify assets/logo.png > /dev/null 2>&1; then
-            echo "::error::Could not get the logo. Upload it to the repository as assets/logo.png and run the build again."
+          echo "Content of the assets folder:"
+          ls -la assets
+          if [ ! -s assets/logo.png ]; then
+            echo "::error::assets/logo.png is missing or empty (the name is case sensitive)."
             exit 1
           fi
-          convert "assets/logo.png[0]" -background none -resize 860x860 -gravity center -background "#0a1128" -extent 1024x1024 -flatten assets/icon.png
-          convert "assets/logo.png[0]" -background none -resize 860x860 -gravity center -extent 1024x1024 PNG32:assets/icon_foreground.png
+          file assets/logo.png
+          cat > "$RUNNER_TEMP/make_icons.py" <<'PY'
+          import sys
+          from PIL import Image, ImageOps
+
+          try:
+              with Image.open("assets/logo.png") as im:
+                  print("Detected image format:", im.format, im.size)
+                  logo = ImageOps.exif_transpose(im).convert("RGBA")
+          except Exception as e:
+              sys.exit("::error::assets/logo.png is not a readable image (PNG, JPEG or WebP): " + str(e))
+
+          # Rewrite the logo as a real PNG, whatever its original format was.
+          logo.save("assets/logo.png", "PNG")
+
+          fitted = ImageOps.contain(logo, (860, 860), Image.LANCZOS)
+          pos = ((1024 - fitted.width) // 2, (1024 - fitted.height) // 2)
+
+          icon = Image.new("RGBA", (1024, 1024), (10, 17, 40, 255))
+          icon.alpha_composite(fitted, pos)
+          icon.convert("RGB").save("assets/icon.png", "PNG")
+
+          foreground = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+          foreground.alpha_composite(fitted, pos)
+          foreground.save("assets/icon_foreground.png", "PNG")
+          print("Icons created.")
+          PY
+          /usr/bin/python3 "$RUNNER_TEMP/make_icons.py"
           dart run flutter_launcher_icons
+
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
       - run: flutter build apk --release
 
