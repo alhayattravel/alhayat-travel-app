@@ -1,0 +1,52 @@
+name: Unpack ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "alhayat-travel-app.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip into repository root
+        run: |
+          set -euo pipefail
+          ZIP="alhayat-travel-app.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::$ZIP not found in the repository root"
+            exit 1
+          fi
+          TMP="$(mktemp -d)"
+          unzip -q "$ZIP" -d "$TMP"
+          SRC="$TMP/alhayat-travel-app"
+          [ -d "$SRC" ] || SRC="$TMP"
+          # GitHub does not allow the default token to create or edit workflow files
+          rm -rf "$SRC/.github"
+          cp -a "$SRC"/. .
+          rm "$ZIP"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Unpack alhayat-travel-app.zip"
+          git push
+
+      - name: Start app build if its workflow exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f .github/workflows/build-app.yml ]; then
+            gh workflow run build-app.yml --ref "$GITHUB_REF_NAME"
+          fi
