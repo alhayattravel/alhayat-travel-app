@@ -109,12 +109,45 @@ jobs:
                   s = s.replace("<queries>", "<queries>\n" + block, 1)
               else:
                   s = s.replace("<application", "<queries>\n" + block + "\n    </queries>\n    <application", 1)
+          if "android.permission.POST_NOTIFICATIONS" not in s:
+              s = s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
           if "android.permission.INTERNET" not in s:
               s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
           s = re.sub(r'android:label="[^"]*"', 'android:label="ALHAYAT TRAVEL"', s, count=1)
           p.write_text(s)
           PY
           python3 "$RUNNER_TEMP/patch_manifest.py"
+
+      - name: Patch splash screen (navy)
+        run: |
+          cat > "$RUNNER_TEMP/patch_splash.py" <<'PY'
+          import pathlib
+
+          res = pathlib.Path("android/app/src/main/res")
+          layer = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                   '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                   '    <item><shape><solid android:color="#0A1128"/></shape></item>\n'
+                   '</layer-list>\n')
+          for d in ("drawable", "drawable-v21"):
+              (res / d).mkdir(parents=True, exist_ok=True)
+              (res / d / "launch_background.xml").write_text(layer)
+
+          for d, parent in (("values-v31", "Light"), ("values-night-v31", "Black")):
+              (res / d).mkdir(parents=True, exist_ok=True)
+              base = "@android:style/Theme." + parent + ".NoTitleBar"
+              (res / d / "styles.xml").write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<resources>\n'
+                  '    <style name="LaunchTheme" parent="' + base + '">\n'
+                  '        <item name="android:windowBackground">@drawable/launch_background</item>\n'
+                  '        <item name="android:windowSplashScreenBackground">#0A1128</item>\n'
+                  '    </style>\n'
+                  '    <style name="NormalTheme" parent="' + base + '">\n'
+                  '        <item name="android:windowBackground">?android:colorBackground</item>\n'
+                  '    </style>\n'
+                  '</resources>\n')
+          PY
+          python3 "$RUNNER_TEMP/patch_splash.py"
 
       - name: Prepare signing key (optional)
         env:
@@ -129,13 +162,55 @@ jobs:
             echo "KS_PASS=$KS_PASS_IN" >> "$GITHUB_ENV"
             echo "KS_ALIAS=$KS_ALIAS_IN" >> "$GITHUB_ENV"
             echo "KS_KEYPASS=$KS_KEYPASS_IN" >> "$GITHUB_ENV"
+            keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KS_PASS_IN" -alias "$KS_ALIAS_IN" | grep "SHA1:"
           else
-            echo "No keystore secret: using debug signing (testing only)."
+            echo "::warning::No KEYSTORE_BASE64 secret. A random debug key is used, its SHA-1 changes on every build and Google sign-in will fail."
           fi
 
       - run: flutter pub get
+
+      - name: Logo and launcher icons
+        run: |
+          mkdir -p assets
+          if [ ! -s assets/logo.png ]; then
+            curl -fsSL --retry 3 -A "Mozilla/5.0 (ALHAYAT build)" https://alhayattravels.com/logo.png -o assets/logo.png || true
+          fi
+          if ! identify assets/logo.png > /dev/null 2>&1; then
+            echo "::error::Could not get the logo. Upload it to the repository as assets/logo.png and run the build again."
+            exit 1
+          fi
+          convert "assets/logo.png[0]" -background none -resize 860x860 -gravity center -background "#0a1128" -extent 1024x1024 -flatten assets/icon.png
+          convert "assets/logo.png[0]" -background none -resize 860x860 -gravity center -extent 1024x1024 PNG32:assets/icon_foreground.png
+          dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
       - run: flutter build apk --release
+
+      - name: Print signing SHA-1 (copy it into Firebase)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          CERTS=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          fmt() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'; }
+          RAW1=$(echo "$CERTS" | grep -m1 "SHA-1 digest" | awk '{print $NF}')
+          RAW256=$(echo "$CERTS" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          echo "=================================================================="
+          echo " SHA-1   : $(fmt "$RAW1")"
+          echo " SHA-256 : $(fmt "$RAW256")"
+          echo " Package : com.alhayattravels.app"
+          echo "=================================================================="
+          {
+            echo "### Signing fingerprints (com.alhayattravels.app)"
+            echo "SHA-1: \`$(fmt "$RAW1")\`"
+            echo ""
+            echo "SHA-256: \`$(fmt "$RAW256")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qi "\"certificate_hash\": *\"$RAW1\"" android/app/google-services.json; then
+            echo "OK: google-services.json already contains this SHA-1."
+          else
+            echo "::warning::google-services.json does not contain this SHA-1. Add it in Firebase, download google-services.json again and update the GOOGLE_SERVICES_JSON_BASE64 secret."
+          fi
+          if ! grep -q "990194431037-ntdai6l3ggvcat1hd0c19bqdi0snc47q" android/app/google-services.json; then
+            echo "::warning::The Web client ID used by the app was not found in google-services.json."
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
