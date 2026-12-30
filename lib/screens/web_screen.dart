@@ -16,13 +16,6 @@ void openWeb(BuildContext context, Uri url, String title) {
   Navigator.push(context, MaterialPageRoute(builder: (_) => WebScreen(url: url, title: title)));
 }
 
-/// نتائج بحث الطيران (مع حفظ البحث وتغيير العملة من الشريط العلوي).
-void openFlights(BuildContext context, Map<String, dynamic> search) {
-  final s = context.read<AppState>();
-  s.addRecent(search);
-  Navigator.push(context, MaterialPageRoute(builder: (_) => WebScreen(title: s.t('results'), search: search)));
-}
-
 /// المتصفح الداخلي بشريط التطبيق الكحلي والذهبي. كل الحجز يتم داخله.
 class WebScreen extends StatefulWidget {
   const WebScreen({super.key, required this.title, this.url, this.search, this.sitePage, this.embedded = false});
@@ -225,5 +218,109 @@ class _WebScreenState extends State<WebScreen> {
       },
       child: scaffold,
     );
+  }
+}
+
+/// لوحة ويب مدمجة (بلا شريط تطبيق) لعرض النتائج الحيّة داخل شاشة أصلية.
+class WebPane extends StatefulWidget {
+  const WebPane({super.key, required this.url});
+  final Uri url;
+  @override
+  State<WebPane> createState() => _WebPaneState();
+}
+
+class _WebPaneState extends State<WebPane> {
+  late final WebViewController _c;
+  int _progress = 0;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(kBg)
+      ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (r) async {
+          final u = Uri.tryParse(r.url);
+          if (u == null) return NavigationDecision.prevent;
+          if (u.host == 'wa.me' || u.host == 'api.whatsapp.com') {
+            try {
+              await launchUrl(u, mode: LaunchMode.externalApplication);
+            } catch (_) {}
+            return NavigationDecision.prevent;
+          }
+          if (const ['http', 'https', 'about', 'data', 'blob'].contains(u.scheme)) return NavigationDecision.navigate;
+          if (u.scheme == 'intent') {
+            final m = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(r.url);
+            final f = m == null ? null : Uri.tryParse(Uri.decodeComponent(m.group(1)!));
+            if (f != null && f.scheme == 'https') _c.loadRequest(f);
+          } else {
+            try {
+              await launchUrl(u, mode: LaunchMode.externalApplication);
+            } catch (_) {}
+          }
+          return NavigationDecision.prevent;
+        },
+        onPageStarted: (_) {
+          if (mounted) setState(() => _failed = false);
+        },
+        onProgress: (p) {
+          if (p > 40) _restyle();
+          if (mounted) setState(() => _progress = p);
+        },
+        onPageFinished: (_) {
+          _restyle();
+          if (mounted) setState(() => _progress = 100);
+        },
+        onWebResourceError: (e) {
+          if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
+        },
+      ));
+    final platform = _c.platform;
+    final cookies = WebViewCookieManager().platform;
+    if (platform is AndroidWebViewController && cookies is AndroidWebViewCookieManager) {
+      cookies.setAcceptThirdPartyCookies(platform, true);
+    }
+    _c.loadRequest(widget.url);
+  }
+
+  @override
+  void didUpdateWidget(WebPane old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _c.loadRequest(widget.url);
+  }
+
+  Future<void> _restyle() async {
+    final url = await _c.currentUrl() ?? '';
+    final h = Uri.tryParse(url)?.host ?? '';
+    if (h != 'alhayattravels.com' && h != 'www.alhayattravels.com') return;
+    if (!url.contains('results.html')) return;
+    try {
+      await _c.runJavaScript(
+          "(function(){if(document.getElementById('alhApp')||!document.head)return;var s=document.createElement('style');s.id='alhApp';s.textContent='.rs-head,.rs-foot,#rsEdit,#rsFav{display:none!important}';document.head.appendChild(s)})()");
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Stack(children: [
+      WebViewWidget(controller: _c),
+      if (_progress < 100) LinearProgressIndicator(value: _progress / 100, color: kGold, backgroundColor: Colors.transparent, minHeight: 3),
+      if (_failed)
+        Container(
+          color: kBg,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const FaIcon(FontAwesomeIcons.triangleExclamation, color: kGold, size: 40),
+            const SizedBox(height: 16),
+            Text(s.t('load_error'), textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            GoldButton(label: s.t('retry'), onPressed: () => _c.loadRequest(widget.url)),
+          ]),
+        ),
+    ]);
   }
 }

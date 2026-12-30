@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
+import 'web_screen.dart';
 
 /// نتائج بحث الطيران أصلية بالكامل (تُحفظ في آخر عمليات البحث).
 void openFlights(BuildContext context, Map<String, dynamic> search) {
@@ -42,6 +43,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
   int leg = 0; // للرحلات المتعددة
   String sort = 'price';
   bool directOnly = false;
+  bool live = true; // النتائج الحيّة (نفس محرك الموقع) أو الأسعار المخزنة
   bool editing = false;
   bool loading = true;
   String? error;
@@ -121,6 +123,10 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
         l.sort((a, b) => a.price.compareTo(b.price));
     }
     return l;
+  }
+
+  Uri _liveUrl(AppState s) {
+    return Links.flightResults(search, s.currency, s.lang);
   }
 
   String _route() {
@@ -224,6 +230,19 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
         SizedBox(
           height: 50,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), children: [
+            for (final v in [(true, s.t('live_results')), (false, s.t('cached_fares'))])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ChoiceChip(
+                  label: Text(v.$2),
+                  selected: live == v.$1,
+                  selectedColor: kSky,
+                  backgroundColor: kField,
+                  labelStyle: TextStyle(color: live == v.$1 ? kNavy : Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                  onSelected: (_) => setState(() => live = v.$1),
+                ),
+              ),
+            if (!live)
             for (final x in const [('price', 'sort_cheapest'), ('fast', 'sort_fastest'), ('stops', 'sort_stops')])
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 8),
@@ -236,7 +255,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
                   onSelected: (_) => setState(() => sort = x.$1),
                 ),
               ),
-            FilterChip(
+            if (!live) FilterChip(
               label: Text(s.t('direct_only')),
               selected: directOnly,
               selectedColor: kSky,
@@ -250,7 +269,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
             ),
           ]),
         ),
-        Expanded(child: _body(s, shown, legs)),
+        Expanded(child: live ? WebPane(url: _liveUrl(s)) : _body(s, shown, legs)),
       ]),
     );
   }

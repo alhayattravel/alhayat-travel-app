@@ -45,13 +45,13 @@ Map<String, dynamic> searchFor(AppState s, String o, String d, String dep, Strin
 /// يبدأ البحث مباشرة داخل التطبيق بأرخص تاريخ مخزن، وإلا يفتح نموذج الطيران جاهزاً.
 Future<void> openRoute(BuildContext context, String o, String d) async {
   final s = context.read<AppState>();
-  final hit = await s.api.cheapest(o, d, s.currency, s.lang);
+  PriceHit? hit;
+  try {
+    hit = await s.api.cheapest(o, d, s.currency, s.lang);
+  } catch (_) {}
   if (!context.mounted) return;
-  if (hit != null) {
-    openFlights(context, searchFor(s, o, d, hit.date, ''));
-  } else {
-    push(context, FlightsScreen(origin: Airport(code: o, city: nameOf(s, o)), destination: Airport(code: d, city: nameOf(s, d))));
-  }
+  final dep = hit?.date ?? ymd(DateTime.now().add(const Duration(days: 14)));
+  openFlights(context, searchFor(s, o, d, dep, ''));
 }
 
 // ======================= مسارات شائعة =======================

@@ -255,5 +255,7 @@ class Tr {
     'from_label': {'ar': 'من', 'en': 'From', 'tr': 'Kalkış'},
     'tap_for_prices': {'ar': 'اضغط لعرض الأسعار', 'en': 'Tap to see prices', 'tr': 'Fiyatları görmek için dokunun'},
     'cheapest_date': {'ar': 'أرخص تاريخ', 'en': 'Cheapest date', 'tr': 'En ucuz tarih'},
+    'live_results': {'ar': 'نتائج مباشرة', 'en': 'Live results', 'tr': 'Canlı sonuçlar'},
+    'cached_fares': {'ar': 'أرخص الأسعار', 'en': 'Cheapest fares', 'tr': 'En ucuz fiyatlar'},
   };
 }

@@ -8,6 +8,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'web_screen.dart';
 
 /// نتائج الفنادق/السيارات بشاشة أصلية. تُعرض القائمة من الـ Worker إن توفّر مسار /hotels أو /cars،
 /// وإلا تظهر بطاقة بحث جاهزة وزر واحد يفتح صفحة المزوّد عند الضغط فقط (الخطوة الأخيرة).
@@ -52,53 +53,40 @@ class _ListingResultsScreenState extends State<ListingResultsScreen> {
     final s = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: Text(widget.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)), actions: const [HeaderActions()]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: Column(children: [
         // شريط تعديل البحث: الرجوع لنفس النموذج بكل بياناته
-        Panel(
-          gold: true,
-          onTap: () => Navigator.pop(context),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const FaIcon(FontAwesomeIcons.penToSquare, size: 15, color: kGold),
-              const SizedBox(width: 10),
-              Expanded(child: Text(s.t('modify_search'), style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 13))),
-              const Icon(Icons.chevron_right, color: kGold),
-            ]),
-            const SizedBox(height: 10),
-            for (final r in widget.summary)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(children: [
-                  FaIcon(r.$1, size: 13, color: kMuted),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(r.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                ]),
-              ),
-          ]),
+        Material(
+          color: kNavy,
+          child: InkWell(
+            onTap: () => Navigator.pop(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
+                const FaIcon(FontAwesomeIcons.penToSquare, size: 15, color: kGold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.t('modify_search'), style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w900)),
+                    Text(widget.summary.map((e) => e.$2).join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 11)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right, color: kGold),
+              ]),
+            ),
+          ),
         ),
-        const SizedBox(height: 16),
-        FutureBuilder<List<ListingOffer>?>(
-          future: _f,
-          builder: (_, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: kGold)));
-            }
-            final list = snap.data;
-            if (list == null) {
-              return Panel(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Center(child: FaIcon(widget.icon, size: 34, color: kGold)),
-                  const SizedBox(height: 12),
-                  Text(s.t(widget.noteKey), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 12, height: 1.8)),
-                  const SizedBox(height: 16),
-                  GoldButton(label: widget.ctaLabel, icon: FontAwesomeIcons.arrowUpRightFromSquare, onPressed: () => openExternal(context, widget.partnerUrl)),
-                  const SizedBox(height: 10),
-                  Text(s.t('final_step_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10, height: 1.7)),
-                ]),
-              );
-            }
-            return Column(children: [for (final o in list) _Card(offer: o, currency: s.currency)]);
-          },
+        Expanded(
+          child: FutureBuilder<List<ListingOffer>?>(
+            future: _f,
+            builder: (_, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator(color: kGold));
+              }
+              final list = snap.data;
+              if (list == null) return WebPane(url: widget.partnerUrl); // محرك البحث الحيّ كما في الموقع
+              return ListView(padding: const EdgeInsets.all(16), children: [for (final o in list) _Card(offer: o, currency: s.currency)]);
+            },
+          ),
         ),
       ]),
     );
