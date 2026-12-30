@@ -92,6 +92,12 @@ class Tr {
       'tr': 'Bu tarihler için sonuç yok. Başka tarihler deneyin.'
     },
     'load_error': {'ar': 'تعذّر تحميل النتائج. تحقق من الاتصال وحاول مجدداً.', 'en': 'Could not load results. Check your connection and try again.', 'tr': 'Sonuçlar yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.'},
+    'offline_title': {'ar': 'لا يوجد اتصال بالإنترنت', 'en': 'No internet connection', 'tr': 'İnternet bağlantısı yok'},
+    'offline_msg': {
+      'ar': 'تأكد من اتصالك بالإنترنت ثم حاول الاتصال مرة أخرى.',
+      'en': 'Please check your connection and try connecting again.',
+      'tr': 'Lütfen bağlantınızı kontrol edin ve tekrar bağlanmayı deneyin.'
+    },
     'retry': {'ar': 'إعادة المحاولة', 'en': 'Retry', 'tr': 'Tekrar dene'},
     'saved': {'ar': 'تم الحفظ', 'en': 'Saved', 'tr': 'Kaydedildi'},
     'removed': {'ar': 'تمت الإزالة', 'en': 'Removed', 'tr': 'Kaldırıldı'},

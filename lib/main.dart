@@ -15,6 +15,7 @@ import 'services/auth_service.dart';
 import 'services/push_service.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/offline_gate.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -117,6 +118,7 @@ class AlhayatApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       scrollBehavior: const _AppScroll(),
+      builder: (context, child) => OfflineGate(child: child ?? const SizedBox.shrink()),
       home: const MainShell(),
     );
   }
