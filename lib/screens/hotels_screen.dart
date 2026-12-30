@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
-import 'web_screen.dart';
+import 'listing_results_screen.dart';
 
 class HotelsScreen extends StatefulWidget {
   const HotelsScreen({super.key});
@@ -58,11 +58,34 @@ class _HotelsScreenState extends State<HotelsScreen> {
     final address = await s.api.cityEnglish(city!);
     if (!mounted) return;
     setState(() => busy = false);
-    openWeb(
+    final nights = cout!.difference(cin!).inDays;
+    Navigator.push(
       context,
-      Links.hotels(
-          address: address, checkin: cin!, checkout: cout!, adults: adults, children: children, rooms: rooms, stars: stars, currency: s.currency, lang: s.lang),
-      '${s.t('tab_hotels')} • ${city!.title}',
+      MaterialPageRoute(
+        builder: (_) => ListingResultsScreen(
+          title: '${s.t('hotel_results')} • ${city!.title}',
+          icon: FontAwesomeIcons.bed,
+          summary: [
+            (FontAwesomeIcons.locationDot, city!.title),
+            (FontAwesomeIcons.calendarDays, '${ymd(cin!)} → ${ymd(cout!)} ($nights ${s.t('nights')})'),
+            (FontAwesomeIcons.bed, '$rooms ${s.t('rooms')} • ${adults + children} ${s.t('guests')}${stars > 0 ? ' • $stars ★' : ''}'),
+          ],
+          apiPath: '/hotels',
+          apiQuery: {
+            'city': address,
+            'checkin': ymd(cin!),
+            'checkout': ymd(cout!),
+            'adults': '$adults',
+            'children': '$children',
+            'rooms': '$rooms',
+            if (stars > 0) 'stars': '$stars',
+          },
+          partnerUrl: Links.hotels(
+              address: address, checkin: cin!, checkout: cout!, adults: adults, children: children, rooms: rooms, stars: stars, currency: s.currency, lang: s.lang),
+          ctaLabel: s.t('view_hotels'),
+          noteKey: 'hotels_live_soon',
+        ),
+      ),
     );
   }
 

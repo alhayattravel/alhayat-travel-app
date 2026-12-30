@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
-import 'web_screen.dart';
+import 'flight_results_screen.dart';
 
 class _Leg {
   Airport? from, to;
@@ -17,8 +17,9 @@ class _Leg {
 }
 
 class FlightsScreen extends StatefulWidget {
-  const FlightsScreen({super.key, this.destination});
+  const FlightsScreen({super.key, this.destination, this.origin});
   final Airport? destination;
+  final Airport? origin;
   @override
   State<FlightsScreen> createState() => _FlightsScreenState();
 }
@@ -35,7 +36,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
   @override
   void initState() {
     super.initState();
-    legs = [_Leg(from: context.read<AppState>().origin, to: widget.destination)];
+    legs = [_Leg(from: widget.origin ?? context.read<AppState>().origin, to: widget.destination)];
   }
 
   Future<void> _place(_Leg l, bool from) async {

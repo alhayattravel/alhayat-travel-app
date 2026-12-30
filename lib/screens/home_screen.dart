@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../data/content.dart';
 import '../links.dart';
 import '../models.dart';
 import '../services/api_service.dart';
 import '../site_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import 'cars_screen.dart';
 import 'flights_screen.dart';
 import 'hotels_screen.dart';
-import 'web_screen.dart';
+import 'discover_screens.dart';
+import 'flight_results_screen.dart';
 
-void _push(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
+void _push(BuildContext c, Widget w) => push(c, w);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -83,27 +86,15 @@ class _HomeScreenState extends State<HomeScreen> {
           _category(FontAwesomeIcons.plane, kSky, s.t('tab_flights'), () => _push(context, const FlightsScreen())),
           _category(FontAwesomeIcons.bed, const Color(0xFFFBBF24), s.t('tab_hotels'), () => _push(context, const HotelsScreen())),
           _category(FontAwesomeIcons.car, const Color(0xFF34D399), s.t('tab_cars'), () => _push(context, const CarsScreen())),
-          _category(FontAwesomeIcons.simCard, const Color(0xFFA78BFA), s.t('esim'), () => _push(context, WebScreen(title: s.t('esim'), sitePage: 'esim'))),
-          _category(FontAwesomeIcons.ticket, const Color(0xFFF472B6), s.t('tours'), () => _push(context, WebScreen(title: s.t('tours'), sitePage: 'tours'))),
+          _category(FontAwesomeIcons.simCard, const Color(0xFFA78BFA), s.t('esim'), () => _push(context, const PartnerScreen(kind: 'esim'))),
+          _category(FontAwesomeIcons.ticket, const Color(0xFFF472B6), s.t('tours'), () => _push(context, const PartnerScreen(kind: 'tours'))),
         ]),
         const SizedBox(height: 24),
-        SectionTitle(s.t('featured'), FontAwesomeIcons.compass),
-        SizedBox(
-          height: 190,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => SizedBox(
-              width: 140,
-              child: _ImageCard(
-                wiki: featured[i].wiki,
-                title: featured[i].name(s.lang),
-                onTap: () => _push(context, FlightsScreen(destination: Airport(code: featured[i].code, city: featured[i].name(s.lang)))),
-              ),
-            ),
-          ),
-        ),
+        Row(children: [
+          Expanded(child: SectionTitle(s.t('featured'), FontAwesomeIcons.compass)),
+          TextButton(onPressed: () => _push(context, const FeaturedDestinationsScreen()), child: Text(s.t('see_all'))),
+        ]),
+        const _FeaturedStrip(),
         if (s.recents.isNotEmpty) ...[
           const SizedBox(height: 24),
           SectionTitle(s.t('continue_title'), FontAwesomeIcons.clockRotateLeft, color: kSky),
@@ -132,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
           childAspectRatio: .9,
           children: [
             for (final c in shown)
-              _ImageCard(
+              ImageCard(
                 key: ValueKey('${c.iso}|$priceKey'),
                 wiki: c.cities.firstWhere((x) => x.code != s.originCode).wiki,
                 title: '${c.flag} ${c.name(s.lang)}',
@@ -142,8 +133,39 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         if (!allCountries) TextButton(onPressed: () => setState(() => allCountries = true), child: Text(s.t('see_all'))),
+        TextButton(onPressed: () => _push(context, const PriceMapScreen()), child: Text(s.t('all_cities'))),
         const SizedBox(height: 16),
-        _Weekend(key: ValueKey('wk|$priceKey')),
+        const WeekendRow(),
+        const SizedBox(height: 24),
+        Row(children: [
+          Expanded(child: SectionTitle(s.t('popular_routes'), FontAwesomeIcons.route, color: kSky)),
+          TextButton(onPressed: () => _push(context, const PopularRoutesScreen()), child: Text(s.t('all_routes'))),
+        ]),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in kRoutes.take(12))
+            ActionChip(
+              backgroundColor: kField,
+              side: const BorderSide(color: kLine),
+              label: Text('${nameOf(s, r.$1)} → ${nameOf(s, r.$2)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              onPressed: () => openRoute(context, r.$1, r.$2),
+            ),
+        ]),
+        const SizedBox(height: 20),
+        Panel(
+          gold: true,
+          onTap: () => _push(context, const PriceMapScreen()),
+          child: Row(children: [
+            const FaIcon(FontAwesomeIcons.mapLocationDot, color: kGold),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.t('price_map'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(s.t('price_map_sub'), style: const TextStyle(color: kMuted, fontSize: 11)),
+              ]),
+            ),
+            Text(s.t('open_map'), style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 12)),
+          ]),
+        ),
         const SizedBox(height: 24),
         Panel(
           child: Column(children: [
@@ -163,6 +185,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(s.t(x.$3), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 11, height: 1.7)),
                 ]),
               ),
+            Wrap(spacing: 8, children: [
+              for (final p in const [('about', 'about'), ('contact', 'contact'), ('terms', 'terms'), ('privacy', 'privacy')])
+                ActionChip(
+                  backgroundColor: kField,
+                  side: const BorderSide(color: kLine),
+                  label: Text(s.t(p.$2), style: const TextStyle(fontSize: 11)),
+                  onPressed: () => _push(context, PageScreen(slug: p.$1, title: s.t(p.$2))),
+                ),
+              ActionChip(
+                backgroundColor: kField,
+                side: const BorderSide(color: kLine),
+                label: Text(s.t('why_us'), style: const TextStyle(fontSize: 11)),
+                onPressed: () => _push(context, const WhyUsScreen()),
+              ),
+            ]),
+            const SizedBox(height: 10),
             Text(s.t('partners_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10)),
           ]),
         ),
@@ -203,60 +241,6 @@ class _Hero extends StatelessWidget {
             Text(s.t('hero_sub'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.7)),
           ]),
         ),
-      ]),
-    );
-  }
-}
-
-class WikiImage extends StatelessWidget {
-  const WikiImage(this.title, {super.key});
-  final String title;
-  @override
-  Widget build(BuildContext context) => FutureBuilder<String?>(
-        future: context.read<AppState>().api.wikiImage(title),
-        builder: (_, snap) => snap.data == null
-            ? Container(color: kField)
-            : Image.network(snap.data!,
-                fit: BoxFit.cover,
-                headers: const {'User-Agent': 'AlhayatTravelApp/2.0 (https://alhayattravels.com)'},
-                errorBuilder: (_, __, ___) => Container(color: kField)),
-      );
-}
-
-class _ImageCard extends StatelessWidget {
-  const _ImageCard({super.key, required this.wiki, required this.title, required this.onTap, this.price});
-  final String wiki, title;
-  final VoidCallback onTap;
-  final Future<PriceHit?>? price;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Stack(fit: StackFit.expand, children: [
-        WikiImage(wiki),
-        const DecoratedBox(
-            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87]))),
-        PositionedDirectional(
-          start: 10,
-          end: 10,
-          bottom: 10,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-            if (price != null)
-              FutureBuilder<PriceHit?>(
-                future: price,
-                builder: (_, p) => Text(
-                  p.data != null ? s.fromPrice(p.data!.price) : (p.connectionState == ConnectionState.done ? s.t('no_price') : '…'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kGold, fontSize: 11, fontWeight: FontWeight.w800),
-                ),
-              ),
-          ]),
-        ),
-        Material(color: Colors.transparent, child: InkWell(onTap: onTap)),
       ]),
     );
   }
@@ -303,72 +287,6 @@ Map<String, dynamic> weekendSearch(AppState s, City d, String dep, String ret) =
       'cls': 'economy',
     };
 
-/// عطلة نهاية الأسبوع (جمعة ← أحد) بأسعار مخزنة من الـ Worker.
-class _Weekend extends StatefulWidget {
-  const _Weekend({super.key});
-  @override
-  State<_Weekend> createState() => _WeekendState();
-}
-
-class _WeekendState extends State<_Weekend> {
-  City? city;
-  double? price;
-  String dep = '', ret = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final s = context.read<AppState>();
-    final now = DateTime.now();
-    var fri = DateTime(now.year, now.month, now.day + (DateTime.friday - now.weekday + 7) % 7);
-    if (fri.difference(now).inHours < 48) fri = DateTime(fri.year, fri.month, fri.day + 7);
-    final sun = DateTime(fri.year, fri.month, fri.day + 2);
-    final d = ymd(fri);
-    // أرخص وجهة يبدأ سعرها المخزن يوم الجمعة القادمة.
-    for (final code in kWeekendPool.where((c) => c != s.originCode).take(8)) {
-      try {
-        final c = await s.api.calendar(s.originCode, code, d.substring(0, 7), s.currency, s.lang);
-        final p = c[d];
-        if (p != null && (price == null || p < price!)) {
-          price = p;
-          city = s.cityByCode(code);
-        }
-      } catch (_) {}
-      if (!mounted) return;
-    }
-    setState(() {
-      dep = d;
-      ret = ymd(sun);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    if (city == null || price == null || dep.isEmpty) return const SizedBox.shrink();
-    return Panel(
-      gold: true,
-      onTap: () => openFlights(context, weekendSearch(s, city!, dep, ret)),
-      child: Row(children: [
-        const FaIcon(FontAwesomeIcons.suitcaseRolling, color: kGold),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.t('weekend'), style: const TextStyle(color: kGold, fontSize: 11, fontWeight: FontWeight.w800)),
-            Text(city!.name(s.lang), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-            Text('$dep → $ret', textDirection: TextDirection.ltr, style: const TextStyle(color: kMuted, fontSize: 11)),
-          ]),
-        ),
-        Text(s.fromPrice(price!), style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
-      ]),
-    );
-  }
-}
-
 /// صف بحث محفوظ أو سابق.
 class SearchRow extends StatelessWidget {
   const SearchRow({super.key, required this.search, this.trailing});
@@ -405,6 +323,38 @@ class SearchRow extends StatelessWidget {
         ),
         if (trailing != null) trailing!,
       ]),
+    );
+  }
+}
+
+class _FeaturedStrip extends StatelessWidget {
+  const _FeaturedStrip();
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: Content.destinations(),
+      builder: (_, snap) {
+        final all = snap.data;
+        if (all == null) return const SizedBox(height: 190);
+        final list = all.where((d) => d['region'] != 'tips').take(10).toList();
+        return SizedBox(
+          height: 190,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: list.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => SizedBox(
+              width: 140,
+              child: ImageCard(
+                wiki: '${list[i]['wiki']}',
+                title: pick(s.lang, '${list[i]['ar']}', '${list[i]['en']}'),
+                onTap: () => push(context, DestinationDetailScreen(d: list[i], all: all)),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -8,7 +8,8 @@ import 'package:provider/provider.dart';
 import 'screens/account_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/web_screen.dart';
+import 'external.dart';
+import 'screens/tabs_screens.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/push_service.dart';
@@ -60,7 +61,7 @@ class _BootstrapState extends State<Bootstrap> {
           messenger: messengerKey,
           lang: s.lang,
           openLabel: s.t('open'),
-          open: (url, title) => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => WebScreen(url: url, title: title))),
+          open: (url, title) => openExternal(null, url),
         );
       });
     }
@@ -139,8 +140,8 @@ class _MainShellState extends State<MainShell> {
       return switch (k) {
         0 => const HomeScreen(),
         1 => const FavoritesScreen(),
-        2 => WebScreen(title: s.t('deals'), sitePage: 'drops', embedded: true),
-        3 => WebScreen(title: s.t('articles'), sitePage: 'articles', embedded: true),
+        2 => const DealsScreen(),
+        3 => const ArticlesScreen(),
         _ => const AccountScreen(),
       };
     }

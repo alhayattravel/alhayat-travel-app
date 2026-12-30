@@ -7,7 +7,8 @@ import '../services/auth_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'web_screen.dart';
+import '../external.dart';
+import 'discover_screens.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -95,14 +96,15 @@ class _AccountScreenState extends State<AccountScreen> {
             for (final p in const [
               ('about', 'about'),
               ('how-it-works', 'how_title'),
+              ('why-us', 'why_us'),
               ('contact', 'contact'),
               ('privacy', 'privacy'),
               ('terms', 'terms'),
               ('cookies', 'cookies'),
               ('refunds', 'refunds'),
             ])
-              _link(Icons.chevron_right, s.t(p.$2), () => openWeb(context, Links.sitePage(s.lang, p.$1), s.t(p.$2))),
-            _link(Icons.chat_outlined, s.t('contact_whatsapp'), () => openWeb(context, Links.wa(), 'WhatsApp')),
+              _link(Icons.chevron_right, s.t(p.$2), () => push(context, PageScreen(slug: p.$1, title: s.t(p.$2)))),
+            _link(Icons.chat_outlined, s.t('contact_whatsapp'), () => openExternal(context, Links.wa())),
           ]),
         ),
         if (u != null) ...[

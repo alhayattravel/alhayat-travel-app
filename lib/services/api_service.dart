@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../links.dart';
 import '../models.dart';
+import '../site_data.dart';
 
 /// Cloudflare Worker (alhayat-api): اقتراحات المطارات والأسعار المخزنة.
 class ApiService {
@@ -122,16 +124,102 @@ class ApiService {
     }
   }
 
+  // ===== رحلات أصلية =====
+  final Map<String, ({DateTime at, List<FlightOffer> data})> _flights = {};
+
+  /// نتائج الرحلات (تخزين مؤقت 10 دقائق). ترمي استثناء عند فشل الشبكة.
+  Future<List<FlightOffer>> flights({
+    required String o,
+    required String d,
+    required String dep,
+    String ret = '',
+    required String currency,
+    required String lang,
+    bool direct = false,
+  }) async {
+    final key = '$o|$d|$dep|$ret|$currency|$direct';
+    final hit = _flights[key];
+    if (hit != null && DateTime.now().difference(hit.at).inMinutes < 10) return hit.data;
+    final j = await _get('/flights', {
+      'origin': o,
+      'destination': d,
+      'departure_at': dep,
+      if (ret.isNotEmpty) 'return_at': ret,
+      'currency': currency.toLowerCase(),
+      'locale': lang == 'tr' ? 'en' : lang,
+      if (direct) 'direct': 'true',
+    });
+    final list = (j is List ? j : const [])
+        .whereType<Map>()
+        .map((m) => FlightOffer.fromJson(Map<String, dynamic>.from(m)))
+        .where((f) => f.price > 0)
+        .toList();
+    _flights[key] = (at: DateTime.now(), data: list);
+    return list;
+  }
+
+  /// فنادق/سيارات: تُستدعى من الـ Worker إن أضاف مساراً (/hotels أو /cars). غير موجود = null (بلا أسعار وهمية).
+  Future<List<ListingOffer>?> listings(String path, Map<String, String> q) async {
+    try {
+      final j = await _get(path, q);
+      final data = j is Map && j['data'] is List ? j['data'] : j;
+      if (data is! List) return null;
+      final out = data.whereType<Map>().map((m) => ListingOffer.fromJson(Map<String, dynamic>.from(m))).where((x) => x.title.isNotEmpty).toList();
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ===== عروض نهاية الأسبوع =====
+  final Map<String, Future<List<WeekendDeal>>> _weekend = {};
+
+  /// جمعة ← أحد: [shift] = 0 هذا الأسبوع، 1 القادم... لكل وجهة في kWeekendPool سعر مخزن فقط (لا أسعار وهمية).
+  Future<List<WeekendDeal>> weekendDeals(String origin, String currency, String lang, int shift) =>
+      _weekend.putIfAbsent('$origin|$currency|$shift', () => _weekendLoad(origin, currency, lang, shift));
+
+  Future<List<WeekendDeal>> _weekendLoad(String origin, String currency, String lang, int shift) async {
+    final now = DateTime.now();
+    var fri = DateTime(now.year, now.month, now.day + (DateTime.friday - now.weekday + 7) % 7);
+    if (fri.difference(now).inHours < 48) fri = DateTime(fri.year, fri.month, fri.day + 7);
+    fri = DateTime(fri.year, fri.month, fri.day + 7 * shift);
+    final sun = DateTime(fri.year, fri.month, fri.day + 2);
+    final dep = ymd(fri), ret = ymd(sun);
+    final pool = kWeekendPool.where((c) => c != origin).toList();
+    final out = <WeekendDeal>[];
+    var next = 0;
+    Future<void> worker() async {
+      while (next < pool.length) {
+        final code = pool[next++];
+        try {
+          final c = await calendar(origin, code, dep.substring(0, 7), currency, lang);
+          final p = c[dep];
+          if (p != null) out.add(WeekendDeal(code, p, dep, ret));
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    out.sort((a, b) => a.price.compareTo(b.price));
+    if (out.isEmpty) _weekend.remove('$origin|$currency|$shift');
+    return out;
+  }
+
   /// صورة الوجهة من ويكيبيديا (كما يفعل الموقع).
   Future<String?> wikiImage(String title) => _wiki.putIfAbsent(title, () async {
         try {
+          final sp = await SharedPreferences.getInstance();
+          final cached = sp.getString('wi_$title');
+          if (cached != null && cached.isNotEmpty) return cached;
           final r = await _client.get(
             Uri.https('en.wikipedia.org', '/api/rest_v1/page/summary/$title'),
             headers: const {'User-Agent': 'AlhayatTravelApp/2.0 (https://alhayattravels.com)'},
           ).timeout(const Duration(seconds: 15));
           if (r.statusCode != 200) return null;
           final j = jsonDecode(utf8.decode(r.bodyBytes));
-          return (j['thumbnail'] ?? const {})['source'] as String?;
+          final src = (j['thumbnail'] ?? const {})['source'] as String?;
+          if (src != null) await sp.setString('wi_$title', src);
+          return src;
         } catch (_) {
           return null;
         }
@@ -142,4 +230,10 @@ class PriceHit {
   final String date;
   final double price;
   const PriceHit(this.date, this.price);
+}
+
+class WeekendDeal {
+  final String code, dep, ret;
+  final double price;
+  const WeekendDeal(this.code, this.price, this.dep, this.ret);
 }

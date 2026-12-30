@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
-import 'web_screen.dart';
+import 'listing_results_screen.dart';
 
 class CarsScreen extends StatefulWidget {
   const CarsScreen({super.key});
@@ -21,7 +21,7 @@ class _CarsScreenState extends State<CarsScreen> {
   DateTime? from, to;
   String? error;
 
-  Future<void> _getRentacar() async {
+  Future<void> _search() async {
     final s = context.read<AppState>();
     if (city == null || from == null || to == null) {
       setState(() => error = s.t('fill_all'));
@@ -30,26 +30,26 @@ class _CarsScreenState extends State<CarsScreen> {
     setState(() => error = null);
     final name = await s.api.cityEnglish(city!);
     if (!mounted) return;
-    openWeb(context, Links.getRentacar(city: name, from: from!, to: to!, currency: s.currency, lang: s.lang), '${s.t('tab_cars')} • ${city!.title}');
-  }
-
-  Widget _partner(AppState s, String name, String body, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(top: 14),
-        child: Panel(
-          gold: true,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const FaIcon(FontAwesomeIcons.carSide, color: kGold),
-              const SizedBox(width: 12),
-              Expanded(child: Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
-            ]),
-            const SizedBox(height: 8),
-            Text(body, style: const TextStyle(color: kMuted, fontSize: 12, height: 1.7)),
-            const SizedBox(height: 12),
-            GoldButton(label: s.t('view_cars'), onPressed: onTap),
-          ]),
+    final days = to!.difference(from!).inDays;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ListingResultsScreen(
+          title: '${s.t('car_results')} • ${city!.title}',
+          icon: FontAwesomeIcons.car,
+          summary: [
+            (FontAwesomeIcons.locationDot, city!.title),
+            (FontAwesomeIcons.calendarDays, '${ymd(from!)} → ${ymd(to!)} ($days ${s.t('days_n')})'),
+          ],
+          apiPath: '/cars',
+          apiQuery: {'city': name, 'pickup': ymd(from!), 'dropoff': ymd(to!)},
+          partnerUrl: Links.getRentacar(city: name, from: from!, to: to!, currency: s.currency, lang: s.lang),
+          ctaLabel: s.t('view_cars_prices'),
+          noteKey: 'cars_live_soon',
         ),
-      );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,10 +103,10 @@ class _CarsScreenState extends State<CarsScreen> {
               ),
             ]),
             if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Color(0xFFFBBF24)))),
+            const SizedBox(height: 16),
+            GoldButton(label: s.t('search_cars'), icon: FontAwesomeIcons.magnifyingGlass, onPressed: _search),
           ]),
         ),
-        _partner(s, 'GetRentacar', s.t('grc_body'), _getRentacar),
-        _partner(s, 'DiscoverCars', s.t('dc_body'), () => openWeb(context, Links.discoverCars(), 'DiscoverCars')),
       ]),
     );
   }

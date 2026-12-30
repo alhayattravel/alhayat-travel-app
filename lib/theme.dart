@@ -10,11 +10,22 @@ const Color kGold = Color(0xFFD4AF37);
 const Color kSky = Color(0xFF38BDF8);
 const Color kMuted = Color(0xFF94A3B8);
 
+class _FadeTransitions extends PageTransitionsBuilder {
+  const _FadeTransitions();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child);
+}
+
 ThemeData appTheme() {
   final base = ThemeData.dark(useMaterial3: true);
   OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c));
   return base.copyWith(
     scaffoldBackgroundColor: kBg,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: _FadeTransitions(),
+      TargetPlatform.iOS: _FadeTransitions(),
+    }),
     colorScheme: const ColorScheme.dark(primary: kGold, onPrimary: kNavy, secondary: kGold, onSecondary: kNavy, surface: kNavy, onSurface: Colors.white),
     textTheme: GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: Colors.white, displayColor: Colors.white),
     appBarTheme: const AppBarTheme(backgroundColor: kNavy, foregroundColor: Colors.white, elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent),
