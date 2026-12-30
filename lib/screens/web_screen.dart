@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../external.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -22,6 +23,11 @@ class _WebPaneState extends State<WebPane> {
   int _progress = 0;
   bool _failed = false;
   bool _shown = false;
+  bool _loaded = false; // بعد أول تحميل للصفحة الحالية
+  bool _sameSite(Uri u) {
+    final h = u.host;
+    return h == widget.url.host || h.endsWith('alhayattravels.com');
+  }
 
   @override
   void initState() {
@@ -37,6 +43,13 @@ class _WebPaneState extends State<WebPane> {
             try {
               await launchUrl(u, mode: LaunchMode.externalApplication);
             } catch (_) {}
+            return NavigationDecision.prevent;
+          }
+          if (const ['http', 'https'].contains(u.scheme) && r.isMainFrame && _loaded && !_sameSite(u)) {
+            // الحجز النهائي: خروج من التطبيق إلى الشريك (تطبيقه إن وُجد أو المتصفح)
+            final h = u.host;
+            final p = h.contains('aviasales') ? Partner.flights : (h.contains('stay22') ? Partner.hotels : (h.contains('getrentacar') ? Partner.cars : Partner.other));
+            if (mounted) openBooking(context, u, partner: p);
             return NavigationDecision.prevent;
           }
           if (const ['http', 'https', 'about', 'data', 'blob'].contains(u.scheme)) return NavigationDecision.navigate;
@@ -59,6 +72,7 @@ class _WebPaneState extends State<WebPane> {
           if (mounted) setState(() => _progress = p);
         },
         onPageFinished: (_) async {
+          _loaded = true;
           await _restyle();
           await Future<void>.delayed(const Duration(milliseconds: 350));
           if (mounted) setState(() {
@@ -84,7 +98,10 @@ class _WebPaneState extends State<WebPane> {
   @override
   void didUpdateWidget(WebPane old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) _c.loadRequest(widget.url);
+    if (old.url != widget.url) {
+      _loaded = false;
+      _c.loadRequest(widget.url);
+    }
   }
 
   Future<void> _restyle() async {
@@ -144,18 +161,3 @@ class BrandLoader extends StatelessWidget {
       );
 }
 
-/// صفحة داخل التطبيق (الحجز/الشريك) بشريط التطبيق نفسه: لا شريط عنوان ولا أزرار متصفح.
-class InAppPage extends StatelessWidget {
-  const InAppPage({super.key, required this.url, this.title = ''});
-  final Uri url;
-  final String title;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, size: 18), onPressed: () => Navigator.pop(context)),
-          title: title.isEmpty ? const Brand(size: 26, fontSize: 14) : Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-          actions: const [HeaderActions()],
-        ),
-        body: WebPane(url: url),
-      );
-}

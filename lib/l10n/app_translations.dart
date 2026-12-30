@@ -268,5 +268,8 @@ class Tr {
     'cheapest_days': {'ar': 'أرخص الأيام', 'en': 'Cheapest days', 'tr': 'En ucuz günler'},
     'tap_month': {'ar': 'اضغط على شهر لعرض أرخص أيامه، ثم على يوم لبدء البحث', 'en': 'Tap a month to see its cheapest days, then a day to start the search', 'tr': 'Bir aya dokunup en ucuz günleri görün, sonra bir güne dokunarak aramayı başlatın'},
     'from_lc': {'ar': 'من', 'en': 'from', 'tr': 'başlayan'},
+    'go_to_app': {'ar': 'الانتقال إلى تطبيق', 'en': 'Go to the app', 'tr': 'Uygulamaya git'},
+    'app_found': {'ar': 'تطبيق الشريك مثبّت على هاتفك:', 'en': 'The partner app is installed on your phone:', 'tr': 'İş ortağı uygulaması telefonunuzda yüklü:'},
+    'continue_browser': {'ar': 'المتابعة عبر المتصفح', 'en': 'Continue in browser', 'tr': 'Tarayıcıda devam et'},
   };
 }

@@ -130,7 +130,7 @@ class _Card extends StatelessWidget {
                     width: 130,
                     height: 42,
                     child: FilledButton(
-                      onPressed: () => openExternal(context, Uri.parse(offer.link)),
+                      onPressed: () => openBooking(context, Uri.parse(offer.link)),
                       style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                       child: Text(s.t('book_now'), style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),

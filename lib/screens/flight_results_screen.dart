@@ -351,7 +351,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
             GoldButton(label: s.t('modify_search'), outlined: true, onPressed: () => setState(() => editing = true)),
             const SizedBox(height: 10),
             if (legs.isEmpty)
-              GoldButton(label: s.t('search_partner'), onPressed: () => openExternal(context, Links.flightResults(search, s.currency, s.lang))),
+              GoldButton(label: s.t('search_partner'), onPressed: () => openBooking(context, Links.flightResults(search, s.currency, s.lang), partner: Partner.flights)),
           ]),
         ),
       );
@@ -371,7 +371,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
             padding: const EdgeInsets.only(top: 6),
             child: Column(children: [
               if (legs.length > 1)
-                GoldButton(label: s.t('book_multicity'), icon: FontAwesomeIcons.arrowUpRightFromSquare, onPressed: () => openExternal(context, Links.flightResults(search, s.currency, s.lang))),
+                GoldButton(label: s.t('book_multicity'), icon: FontAwesomeIcons.arrowUpRightFromSquare, onPressed: () => openBooking(context, Links.flightResults(search, s.currency, s.lang), partner: Partner.flights)),
               const SizedBox(height: 10),
               Text(s.t('price_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10, height: 1.7)),
             ]),
@@ -460,7 +460,7 @@ class _FlightCard extends StatelessWidget {
               width: 140,
               height: 44,
               child: FilledButton(
-                onPressed: () => openExternal(context, Uri.parse(o.book)),
+                onPressed: () => openBooking(context, Uri.parse(o.book), partner: Partner.flights),
                 style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 child: Text(s.t('book_now'), style: const TextStyle(fontWeight: FontWeight.w900)),
               ),

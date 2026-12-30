@@ -115,7 +115,7 @@ class DealsScreen extends StatelessWidget {
                     width: 120,
                     height: 40,
                     child: FilledButton(
-                      onPressed: book.startsWith('http') ? () => openExternal(context, Uri.parse(book)) : null,
+                      onPressed: book.startsWith('http') ? () => openBooking(context, Uri.parse(book), partner: Partner.flights) : null,
                       style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy),
                       child: Text(s.t('book_now'), style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),

@@ -1,20 +1,31 @@
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'screens/web_screen.dart';
+enum Partner { flights, hotels, cars, esim, tours, other }
 
-/// فتح صفحة حجز/شريك: داخل التطبيق (دون شريط متصفح). واتساب والاتصال يفتحان في تطبيقهما.
+/// فتح في Chrome/المتصفح الافتراضي (خارج التطبيق).
 Future<void> openExternal(BuildContext? context, Uri url) async {
-  final native = url.host == 'wa.me' || url.host == 'api.whatsapp.com' || const ['tel', 'mailto', 'whatsapp'].contains(url.scheme);
-  if (!native && context != null && context.mounted) {
-    Navigator.push(context, PageRouteBuilder<void>(
-      pageBuilder: (_, __, ___) => InAppPage(url: url),
-      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
-      transitionDuration: const Duration(milliseconds: 180),
-    ));
-    return;
-  }
   try {
-    await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
   } catch (_) {}
+  try {
+    await launchUrl(url, mode: LaunchMode.platformDefault);
+  } catch (_) {}
+}
+
+/// روابط التتبّع/الإحالة: تُفتح دائماً في Chrome ولا تُسلَّم لتطبيق أي شريك.
+bool _isTracker(Uri u) {
+  final h = u.host.toLowerCase();
+  return h.contains('aviasales') || h.contains('travelpayouts') || h.contains('tp.media') || h.contains('tpwl') || h.contains('alhayattravels.com') || h.contains('stay22') || h.contains('getrentacar');
+}
+
+/// الحجز لدى وكيل/شريك: إن كان للوكيل تطبيق مثبّت يلتقط هذا الرابط يُفتح فيه (بالرابط كاملاً)،
+/// وإلا يُفتح الرابط في Chrome خارج التطبيق. لا يوجد إطار داخلي.
+Future<void> openBooking(BuildContext context, Uri url, {Partner partner = Partner.other}) async {
+  if (!_isTracker(url)) {
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalNonBrowserApplication)) return;
+    } catch (_) {}
+  }
+  await openExternal(null, url);
 }
