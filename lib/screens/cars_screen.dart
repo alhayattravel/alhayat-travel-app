@@ -21,6 +21,20 @@ class _CarsScreenState extends State<CarsScreen> {
   DateTime? from, to;
   String? error;
 
+  @override
+  void initState() {
+    super.initState();
+    final t = context.read<AppState>().trip;
+    if (t != null) {
+      city = Airport(code: '${t['d']}', city: '${t['dName'] ?? t['d']}');
+      final st = tripStayDates(t);
+      if (st != null) {
+        from = st.$1;
+        to = st.$2;
+      }
+    }
+  }
+
   Future<void> _search() async {
     final s = context.read<AppState>();
     if (city == null || from == null || to == null) {
@@ -28,27 +42,7 @@ class _CarsScreenState extends State<CarsScreen> {
       return;
     }
     setState(() => error = null);
-    final name = await s.api.cityEnglish(city!);
-    if (!mounted) return;
-    final days = to!.difference(from!).inDays;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ListingResultsScreen(
-          title: '${s.t('car_results')} • ${city!.title}',
-          icon: FontAwesomeIcons.car,
-          summary: [
-            (FontAwesomeIcons.locationDot, city!.title),
-            (FontAwesomeIcons.calendarDays, '${ymd(from!)} → ${ymd(to!)} ($days ${s.t('days_n')})'),
-          ],
-          apiPath: '/cars',
-          apiQuery: {'city': name, 'pickup': ymd(from!), 'dropoff': ymd(to!)},
-          partnerUrl: Links.getRentacar(city: name, from: from!, to: to!, currency: s.currency, lang: s.lang),
-          ctaLabel: s.t('view_cars_prices'),
-          noteKey: 'cars_live_soon',
-        ),
-      ),
-    );
+    await openCarResults(context, city: city!, from: from!, to: to!);
   }
 
   @override

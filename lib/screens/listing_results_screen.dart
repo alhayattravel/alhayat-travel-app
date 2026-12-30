@@ -4,9 +4,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../external.dart';
+import '../links.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import 'web_screen.dart';
 
@@ -80,7 +82,7 @@ class _ListingResultsScreenState extends State<ListingResultsScreen> {
             future: _f,
             builder: (_, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator(color: kGold));
+                return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
               }
               final list = snap.data;
               if (list == null) return WebPane(url: widget.partnerUrl); // محرك البحث الحيّ كما في الموقع
@@ -140,4 +142,75 @@ class _Card extends StatelessWidget {
       ),
     );
   }
+}
+
+/// فنادق مدينة الوصول بتواريخ الرحلة (Stay22) — تُستدعى من نموذج الفنادق ومن نتائج الطيران.
+Future<void> openHotelResults(BuildContext context,
+    {required Airport city, required DateTime cin, required DateTime cout, int adults = 2, int children = 0, int rooms = 1, int stars = 0}) async {
+  final s = context.read<AppState>();
+  final address = await s.api.cityEnglish(city);
+  if (!context.mounted) return;
+  final nights = cout.difference(cin).inDays;
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ListingResultsScreen(
+        title: '${s.t('hotel_results')} • ${city.title}',
+        icon: FontAwesomeIcons.bed,
+        summary: [
+          (FontAwesomeIcons.locationDot, city.title),
+          (FontAwesomeIcons.calendarDays, '${ymd(cin)} → ${ymd(cout)} ($nights ${s.t('nights')})'),
+          (FontAwesomeIcons.bed, '$rooms ${s.t('rooms')} • ${adults + children} ${s.t('guests')}${stars > 0 ? ' • $stars ★' : ''}'),
+        ],
+        apiPath: '/hotels',
+        apiQuery: {
+          'city': address,
+          'checkin': ymd(cin),
+          'checkout': ymd(cout),
+          'adults': '$adults',
+          'children': '$children',
+          'rooms': '$rooms',
+          if (stars > 0) 'stars': '$stars',
+        },
+        partnerUrl: Links.hotels(address: address, checkin: cin, checkout: cout, adults: adults, children: children, rooms: rooms, stars: stars, currency: s.currency, lang: s.lang),
+        ctaLabel: s.t('view_hotels'),
+        noteKey: 'hotels_live_soon',
+      ),
+    ),
+  );
+}
+
+/// سيارات مدينة الوصول بتواريخ الرحلة (GetRentacar).
+Future<void> openCarResults(BuildContext context, {required Airport city, required DateTime from, required DateTime to}) async {
+  final s = context.read<AppState>();
+  final name = await s.api.cityEnglish(city);
+  if (!context.mounted) return;
+  final days = to.difference(from).inDays;
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ListingResultsScreen(
+        title: '${s.t('car_results')} • ${city.title}',
+        icon: FontAwesomeIcons.car,
+        summary: [
+          (FontAwesomeIcons.locationDot, city.title),
+          (FontAwesomeIcons.calendarDays, '${ymd(from)} → ${ymd(to)} ($days ${s.t('days_n')})'),
+        ],
+        apiPath: '/cars',
+        apiQuery: {'city': name, 'pickup': ymd(from), 'dropoff': ymd(to)},
+        partnerUrl: Links.getRentacar(city: name, from: from, to: to, currency: s.currency, lang: s.lang),
+        ctaLabel: s.t('view_cars_prices'),
+        noteKey: 'cars_live_soon',
+      ),
+    ),
+  );
+}
+
+/// تواريخ الفنادق/السيارات من بحث الطيران (نفس منطق الموقع: إن لم تكن هناك عودة فثلاث ليال).
+(DateTime, DateTime)? tripStayDates(Map<String, dynamic> t) {
+  final dep = DateTime.tryParse('${t['dep'] ?? ''}');
+  if (dep == null) return null;
+  var out = DateTime.tryParse('${t['ret'] ?? ''}');
+  if (out == null || !out.isAfter(dep)) out = dep.add(const Duration(days: 3));
+  return (dep, out);
 }

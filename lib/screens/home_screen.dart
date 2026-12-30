@@ -147,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: kField,
               side: const BorderSide(color: kLine),
               label: Text('${nameOf(s, r.$1)} → ${nameOf(s, r.$2)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-              onPressed: () => openRoute(context, r.$1, r.$2),
+              onPressed: () => push(context, RouteExplorerScreen(o: r.$1, d: r.$2)),
             ),
         ]),
         const SizedBox(height: 20),
@@ -332,29 +332,24 @@ class _FeaturedStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Content.destinations(),
-      builder: (_, snap) {
-        final all = snap.data;
-        if (all == null) return const SizedBox(height: 190);
-        final list = all.where((d) => d['region'] != 'tips').take(10).toList();
-        return SizedBox(
-          height: 190,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => SizedBox(
-              width: 140,
-              child: ImageCard(
-                wiki: '${list[i]['wiki']}',
-                title: pick(s.lang, '${list[i]['ar']}', '${list[i]['en']}'),
-                onTap: () => push(context, DestinationDetailScreen(d: list[i], all: all)),
-              ),
-            ),
+    final list = kCountries.where((c) => c.cities.any((x) => x.code != s.originCode)).take(10).toList();
+    return SizedBox(
+      height: 190,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, i) => SizedBox(
+          width: 140,
+          child: ImageCard(
+            key: ValueKey('fs|${list[i].iso}|${s.originCode}|${s.currency}'),
+            wiki: list[i].cities.first.wiki,
+            title: '${list[i].flag} ${list[i].name(s.lang)}',
+            price: countryPrice(s, list[i]),
+            onTap: () => push(context, CountryCitiesScreen(country: list[i])),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

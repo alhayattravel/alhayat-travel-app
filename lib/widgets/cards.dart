@@ -79,3 +79,37 @@ class ImageCard extends StatelessWidget {
     );
   }
 }
+
+/// هيكل تحميل نابض (بدل دوّارات التحميل) لقوائم البطاقات.
+class ListSkeleton extends StatefulWidget {
+  const ListSkeleton({super.key, this.count = 4, this.height = 84});
+  final int count;
+  final double height;
+  @override
+  State<ListSkeleton> createState() => _ListSkeletonState();
+}
+
+class _ListSkeletonState extends State<ListSkeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _a,
+        builder: (_, __) => Column(children: [
+          for (var i = 0; i < widget.count; i++)
+            Container(
+              height: widget.height,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Color.lerp(kCard, kField, _a.value),
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+        ]),
+      );
+}

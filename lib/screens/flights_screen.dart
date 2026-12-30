@@ -54,21 +54,33 @@ class _FlightsScreenState extends State<FlightsScreen> {
 
   Future<void> _date(int i, {bool isReturn = false}) async {
     final l = legs[i];
-    final d = await pickDate(
+    if (type == 'multi') {
+      final d = await pickDate(
+        context,
+        selected: l.date,
+        first: i > 0 ? legs[i - 1].date : null,
+        origin: l.from?.code,
+        destination: l.to?.code,
+      );
+      if (d == null || !mounted) return;
+      setState(() => l.date = d);
+      return;
+    }
+    // تقويم الموقع الموحد: الذهاب والعودة ونوع الرحلة في شاشة واحدة
+    final r = await pickTripDates(
       context,
-      selected: isReturn ? ret : l.date,
-      first: isReturn ? legs[0].date : (i > 0 ? legs[i - 1].date : null),
-      origin: isReturn ? l.to?.code : l.from?.code,
-      destination: isReturn ? l.from?.code : l.to?.code,
+      dep: l.date,
+      ret: ret,
+      round: type == 'round',
+      startOnReturn: isReturn && l.date != null,
+      origin: l.from?.code,
+      destination: l.to?.code,
     );
-    if (d == null || !mounted) return;
+    if (r == null || !mounted) return;
     setState(() {
-      if (isReturn) {
-        ret = d;
-      } else {
-        l.date = d;
-        if (ret != null && ret!.isBefore(d) && i == 0) ret = null;
-      }
+      l.date = r.dep;
+      type = r.round ? 'round' : 'oneway';
+      ret = r.ret;
     });
   }
 

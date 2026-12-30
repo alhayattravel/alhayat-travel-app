@@ -22,7 +22,7 @@ class Panel extends StatelessWidget {
     final radius = BorderRadius.circular(20);
     return Material(
       color: gold ? kNavy : kCard,
-      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: gold ? kGold.withValues(alpha: .4) : Colors.white10)),
+      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: gold ? kGold.withValues(alpha: .22) : Colors.white.withValues(alpha: .07))),
       child: InkWell(borderRadius: radius, onTap: onTap, child: Padding(padding: padding, child: child)),
     );
   }

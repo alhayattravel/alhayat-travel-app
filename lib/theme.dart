@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 const Color kBg = Color(0xFF070D1E);
@@ -28,7 +29,16 @@ ThemeData appTheme() {
     }),
     colorScheme: const ColorScheme.dark(primary: kGold, onPrimary: kNavy, secondary: kGold, onSecondary: kNavy, surface: kNavy, onSurface: Colors.white),
     textTheme: GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: Colors.white, displayColor: Colors.white),
-    appBarTheme: const AppBarTheme(backgroundColor: kNavy, foregroundColor: Colors.white, elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: kNavy,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, systemNavigationBarColor: kNavy, systemNavigationBarIconBrightness: Brightness.light),
+    ),
+    splashFactory: InkSparkle.splashFactory,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: kField,

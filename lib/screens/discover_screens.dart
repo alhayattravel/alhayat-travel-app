@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/content.dart';
@@ -87,7 +88,7 @@ class RouteTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
         padding: const EdgeInsets.all(12),
-        onTap: () => openRoute(context, o, d),
+        onTap: () => push(context, RouteExplorerScreen(o: o, d: d)),
         child: Row(children: [
           SizedBox(
             width: 56,
@@ -115,13 +116,13 @@ class RouteTile extends StatelessWidget {
 }
 
 // ======================= وجهات مميزة =======================
-class FeaturedDestinationsScreen extends StatefulWidget {
-  const FeaturedDestinationsScreen({super.key});
+class GuidesScreen extends StatefulWidget {
+  const GuidesScreen({super.key});
   @override
-  State<FeaturedDestinationsScreen> createState() => _FeaturedState();
+  State<GuidesScreen> createState() => _FeaturedState();
 }
 
-class _FeaturedState extends State<FeaturedDestinationsScreen> {
+class _FeaturedState extends State<GuidesScreen> {
   String region = 'all';
   late Future<List<Map<String, dynamic>>> _f;
   @override
@@ -139,7 +140,7 @@ class _FeaturedState extends State<FeaturedDestinationsScreen> {
         future: _f,
         builder: (_, snap) {
           final all = snap.data;
-          if (all == null) return const Center(child: CircularProgressIndicator(color: kGold));
+          if (all == null) return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
           final list = all.where((d) => region == 'all' || d['region'] == region).toList();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(s.t('guides_sub'), style: const TextStyle(color: kMuted, fontSize: 12)),
@@ -383,54 +384,439 @@ class DestinationDetailScreen extends StatelessWidget {
   }
 }
 
-// ======================= خريطة الأسعار =======================
+// ======================= أدوات مشتركة للتدرج: دولة ← مدن ← تذاكر =======================
+Future<PriceHit?> countryPrice(AppState s, Country c) async {
+  final cs = c.cities.where((x) => x.code != s.originCode).take(2).toList();
+  final r = await Future.wait(cs.map((x) => s.api.cheapest(s.originCode, x.code, s.currency, s.lang)));
+  PriceHit? best;
+  for (final h in r) {
+    if (h != null && (best == null || h.price < best.price)) best = h;
+  }
+  return best;
+}
+
+Widget originButton(BuildContext context, AppState s) => Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        onPressed: () async {
+          final a = await pickAirport(context);
+          if (a != null) s.setOrigin(a);
+        },
+        icon: const FaIcon(FontAwesomeIcons.planeDeparture, size: 13),
+        label: Text('${s.t('from')}: ${s.cityName(s.originCode)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+      ),
+    );
+
+Widget _emptyNote(AppState s) => Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(s.t('no_prices_city'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, height: 1.8)),
+    );
+
+// ======================= الوجهات المميزة: دول بأسعار من مدينتك =======================
+class FeaturedDestinationsScreen extends StatelessWidget {
+  const FeaturedDestinationsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _CountriesScreen(mapStyle: false);
+}
+
+/// خريطة الأسعار: نفس التدرج بعرض صفوف.
 class PriceMapScreen extends StatelessWidget {
   const PriceMapScreen({super.key});
   @override
+  Widget build(BuildContext context) => const _CountriesScreen(mapStyle: true);
+}
+
+class _CountriesScreen extends StatelessWidget {
+  const _CountriesScreen({required this.mapStyle});
+  final bool mapStyle;
+  @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final countries = kCountries.where((c) => c.cities.any((x) => x.code != s.originCode)).toList();
+    final list = kCountries.where((c) => c.cities.any((x) => x.code != s.originCode)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(s.t('price_map')), actions: const [HeaderActions()]),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: countries.length + 1,
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.t('price_map_sub'), style: const TextStyle(color: kMuted, fontSize: 12)),
-              TextButton.icon(
-                onPressed: () async {
-                  final a = await pickAirport(context);
-                  if (a != null) s.setOrigin(a);
-                },
-                icon: const FaIcon(FontAwesomeIcons.planeDeparture, size: 13),
-                label: Text('${s.t('from')}: ${s.cityName(s.originCode)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ]);
-          }
-          final c = countries[i - 1];
-          final cities = c.cities.where((x) => x.code != s.originCode).toList();
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Text('${c.flag} ${c.name(s.lang)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
-            SizedBox(
-              height: 150,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: cities.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (_, k) => SizedBox(
-                  width: 130,
-                  child: ImageCard(
-                    key: ValueKey('${cities[k].code}|${s.originCode}|${s.currency}'),
-                    wiki: cities[k].wiki,
-                    title: cities[k].name(s.lang),
-                    price: s.api.cheapest(s.originCode, cities[k].code, s.currency, s.lang),
-                    onTap: () => openRoute(context, s.originCode, cities[k].code),
-                  ),
+      appBar: AppBar(title: Text(s.t(mapStyle ? 'price_map' : 'featured')), actions: const [HeaderActions()]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(s.t(mapStyle ? 'price_map_sub' : 'featured_sub'), style: const TextStyle(color: kMuted, fontSize: 12)),
+        originButton(context, s),
+        _CountryGrid(key: ValueKey('cg|${s.originCode}|${s.currency}|$mapStyle'), list: list, mapStyle: mapStyle),
+      ]),
+    );
+  }
+}
+
+class _CountryGrid extends StatefulWidget {
+  const _CountryGrid({super.key, required this.list, required this.mapStyle});
+  final List<Country> list;
+  final bool mapStyle;
+  @override
+  State<_CountryGrid> createState() => _CountryGridState();
+}
+
+class _CountryGridState extends State<_CountryGrid> {
+  late final Future<List<(Country, PriceHit)>> _f;
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppState>();
+    _f = () async {
+      final out = <(Country, PriceHit)>[];
+      var i = 0;
+      final res = List<PriceHit?>.filled(widget.list.length, null);
+      Future<void> worker() async {
+        while (i < widget.list.length) {
+          final k = i++;
+          try {
+            res[k] = await countryPrice(s, widget.list[k]);
+          } catch (_) {}
+        }
+      }
+
+      await Future.wait([for (var w = 0; w < 5; w++) worker()]);
+      for (var k = 0; k < widget.list.length; k++) {
+        if (res[k] != null) out.add((widget.list[k], res[k]!));
+      }
+      return out;
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return FutureBuilder<List<(Country, PriceHit)>>(
+      future: _f,
+      builder: (_, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
+        }
+        final items = snap.data ?? const [];
+        if (items.isEmpty) return _emptyNote(s);
+        if (widget.mapStyle) {
+          return Column(children: [
+            for (final it in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Panel(
+                  padding: const EdgeInsets.all(12),
+                  onTap: () => push(context, CountryCitiesScreen(country: it.$1, mapStyle: true)),
+                  child: Row(children: [
+                    Text(it.$1.flag, style: const TextStyle(fontSize: 26)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(it.$1.name(s.lang), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14))),
+                    Text(s.fromPrice(it.$2.price), style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 12)),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right, color: kMuted),
+                  ]),
                 ),
               ),
+          ]);
+        }
+        return GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: .95,
+          padding: const EdgeInsets.only(top: 12),
+          children: [
+            for (final it in items)
+              ImageCard(
+                wiki: it.$1.cities.first.wiki,
+                title: '${it.$1.flag} ${it.$1.name(s.lang)}',
+                badge: s.fromPrice(it.$2.price),
+                onTap: () => push(context, CountryCitiesScreen(country: it.$1)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class CountryCitiesScreen extends StatelessWidget {
+  const CountryCitiesScreen({super.key, required this.country, this.mapStyle = false});
+  final Country country;
+  final bool mapStyle;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final cities = country.cities.where((x) => x.code != s.originCode).toList();
+    return Scaffold(
+      appBar: AppBar(title: Text('${country.flag} ${country.name(s.lang)}'), actions: const [HeaderActions()]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text('${s.t('popular_cities')} • ${s.t('from')} ${s.cityName(s.originCode)}', style: const TextStyle(color: kMuted, fontSize: 12)),
+        const SizedBox(height: 12),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: .95,
+          children: [
+            for (final c in cities)
+              ImageCard(
+                key: ValueKey('cc|${c.code}|${s.originCode}|${s.currency}'),
+                wiki: c.wiki,
+                title: c.name(s.lang),
+                subtitle: country.name(s.lang),
+                price: s.api.cheapest(s.originCode, c.code, s.currency, s.lang),
+                onTap: () => push(context, CityTicketsScreen(o: s.originCode, d: c.code, cityName: c.name(s.lang), wiki: c.wiki)),
+              ),
+          ],
+        ),
+      ]),
+    );
+  }
+}
+
+/// أرخص التذاكر من مدينة المستخدم إلى المدينة المختارة (نفس /flights بالشهر كما في الموقع).
+class CityTicketsScreen extends StatefulWidget {
+  const CityTicketsScreen({super.key, required this.o, required this.d, required this.cityName, this.wiki, this.dep, this.ret});
+  final String o, d, cityName;
+  final String? wiki, dep, ret; // dep/ret: تواريخ ثابتة (عطلة نهاية الأسبوع)
+  @override
+  State<CityTicketsScreen> createState() => _CityTicketsState();
+}
+
+class _CityTicketsState extends State<CityTicketsScreen> {
+  late Future<List<(FlightOffer, String, String)>> _f;
+  String _key = '';
+
+  Future<List<(FlightOffer, String, String)>> _load(AppState s) async {
+    if (widget.dep != null) {
+      final r = await s.api.flights(o: widget.o, d: widget.d, dep: widget.dep!, ret: widget.ret ?? '', currency: s.currency, lang: s.lang);
+      final l = [...r]..sort((a, b) => a.price.compareTo(b.price));
+      return [for (final x in l.take(6)) (x, widget.dep!, widget.ret ?? '')];
+    }
+    final t = DateTime.now();
+    final today = ymd(t);
+    final ms = [for (var k = 0; k < 2; k++) DateTime(t.year, t.month + k, 1)];
+    final parts = await Future.wait(ms.map((m) => s.api
+        .flights(o: widget.o, d: widget.d, dep: '${m.year}-${m.month.toString().padLeft(2, '0')}', currency: s.currency, lang: s.lang)
+        .catchError((_) => <FlightOffer>[])));
+    final rows = parts.expand((x) => x).where((x) => x.price > 0 && x.departureAt.length >= 10 && x.departureAt.substring(0, 10).compareTo(today) > 0).toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+    final seen = <String>{};
+    final out = <(FlightOffer, String, String)>[];
+    for (final x in rows) {
+      final day = x.departureAt.substring(0, 10);
+      if (seen.add(day)) out.add((x, day, ''));
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = Provider.of<AppState>(context);
+    final k = '${s.currency}|${s.lang}|${s.originCode}';
+    if (k != _key) {
+      _key = k;
+      _f = _load(s);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final from = s.cityName(widget.o);
+    return Scaffold(
+      appBar: AppBar(title: Text('${s.t('cheapest_to')} ${widget.cityName}', style: const TextStyle(fontSize: 15)), actions: const [HeaderActions()]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (widget.wiki != null)
+          SizedBox(height: 140, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: WikiImage(widget.wiki!))),
+        const SizedBox(height: 12),
+        Text(widget.dep != null ? s.t('same_weekend_deals') : '${s.t('cheapest_upcoming')} $from', style: const TextStyle(color: kMuted, fontSize: 12)),
+        const SizedBox(height: 10),
+        FutureBuilder<List<(FlightOffer, String, String)>>(
+          future: _f,
+          builder: (_, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
+            }
+            final rows = snap.data ?? const [];
+            if (rows.isEmpty) return _emptyNote(s);
+            return Column(children: [
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Panel(
+                    padding: const EdgeInsets.all(12),
+                    onTap: () => openFlights(context, searchFor(s, widget.o, widget.d, r.$2, r.$3)),
+                    child: Row(children: [
+                      SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: CachedNetworkImage(
+                          imageUrl: 'https://pics.avs.io/80/80/${r.$1.airline}.png',
+                          errorWidget: (_, __, ___) => Center(child: Text(r.$1.airline, style: const TextStyle(fontSize: 11, color: kMuted))),
+                          placeholder: (_, __) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            '${s.dateLabel(DateTime.parse(r.$2))}${r.$3.isNotEmpty ? ' – ${s.dateLabel(DateTime.parse(r.$3))}' : ''}',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                          ),
+                          Text(
+                            [
+                              if (r.$1.departureAt.length >= 16) r.$1.departureAt.substring(11, 16),
+                              fmtDuration(r.$1.durationTo),
+                              r.$1.transfers == 0 ? s.t('direct') : '${r.$1.transfers} ${s.t('stops')}',
+                            ].where((e) => e.isNotEmpty).join(' · '),
+                            style: const TextStyle(color: kMuted, fontSize: 11),
+                          ),
+                        ]),
+                      ),
+                      Text('${s.number(r.$1.price)} ${s.currency}', textDirection: TextDirection.ltr, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 14)),
+                    ]),
+                  ),
+                ),
+              Text(s.t('price_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10, height: 1.7)),
+            ]);
+          },
+        ),
+        const SizedBox(height: 14),
+        GoldButton(
+          label: s.t('search_flights'),
+          icon: FontAwesomeIcons.magnifyingGlass,
+          onPressed: () => push(context, FlightsScreen(origin: Airport(code: widget.o, city: from), destination: Airport(code: widget.d, city: widget.cityName))),
+        ),
+        const SizedBox(height: 10),
+        GoldButton(label: s.t('cheapest_months'), outlined: true, icon: FontAwesomeIcons.calendarDays, onPressed: () => push(context, RouteExplorerScreen(o: widget.o, d: widget.d))),
+      ]),
+    );
+  }
+}
+
+// ======================= مسار: أرخص الأشهر ← أرخص الأيام ← بحث =======================
+class RouteExplorerScreen extends StatefulWidget {
+  const RouteExplorerScreen({super.key, required this.o, required this.d});
+  final String o, d;
+  @override
+  State<RouteExplorerScreen> createState() => _RouteExplorerState();
+}
+
+class _RouteExplorerState extends State<RouteExplorerScreen> {
+  late Future<List<(DateTime, Map<String, double>)>> _f;
+  String _key = '';
+  int? sel; // الشهر المختار
+
+  Future<List<(DateTime, Map<String, double>)>> _load(AppState s) async {
+    final now = DateTime.now();
+    final ms = [for (var i = 0; i < 4; i++) DateTime(now.year, now.month + i, 1)];
+    final res = await Future.wait(ms.map((m) async {
+      try {
+        return await s.api.calendar(widget.o, widget.d, '${m.year}-${m.month.toString().padLeft(2, '0')}', s.currency, s.lang);
+      } catch (_) {
+        return <String, double>{};
+      }
+    }));
+    return [for (var i = 0; i < ms.length; i++) (ms[i], res[i])];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = Provider.of<AppState>(context);
+    final k = '${s.currency}|${s.lang}';
+    if (k != _key) {
+      _key = k;
+      _f = _load(s);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final today = ymd(DateTime.now());
+    return Scaffold(
+      appBar: AppBar(title: Text('${nameOf(s, widget.o)} → ${nameOf(s, widget.d)}', style: const TextStyle(fontSize: 15)), actions: const [HeaderActions()]),
+      body: FutureBuilder<List<(DateTime, Map<String, double>)>>(
+        future: _f,
+        builder: (_, snap) {
+          if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
+          final data = snap.data ?? const [];
+          final months = <int, double>{};
+          final all = <(String, double)>[];
+          for (var i = 0; i < data.length; i++) {
+            final v = data[i].$2.entries.where((e) => e.key.compareTo(today) >= 0).toList();
+            if (v.isEmpty) continue;
+            months[i] = v.map((e) => e.value).reduce((a, b) => a < b ? a : b);
+            all.addAll(v.map((e) => (e.key, e.value)));
+          }
+          if (all.isEmpty) {
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              _emptyNote(s),
+              GoldButton(label: s.t('search_flights'), icon: FontAwesomeIcons.magnifyingGlass, onPressed: () => push(context, FlightsScreen(origin: Airport(code: widget.o, city: nameOf(s, widget.o)), destination: Airport(code: widget.d, city: nameOf(s, widget.d))))),
+            ]);
+          }
+          final best = months.values.reduce((a, b) => a < b ? a : b);
+          List<(String, double)> days;
+          if (sel != null && data[sel!].$2.isNotEmpty) {
+            days = data[sel!].$2.entries.where((e) => e.key.compareTo(today) >= 0).map((e) => (e.key, e.value)).toList();
+          } else {
+            days = [...all];
+          }
+          days.sort((a, b) {
+            final c = a.$2.compareTo(b.$2);
+            return c != 0 ? c : a.$1.compareTo(b.$1);
+          });
+          if (sel == null) days = days.take(6).toList();
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Text(s.t('cheapest_months'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 4),
+            Text(s.t('tap_month'), style: const TextStyle(color: kMuted, fontSize: 11)),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.1,
+              children: [
+                for (final e in months.entries)
+                  GestureDetector(
+                    onTap: () => setState(() => sel = sel == e.key ? null : e.key),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: sel == e.key ? kSky.withValues(alpha: .12) : kCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: sel == e.key ? kSky : (e.value == best ? const Color(0xFF22C55E) : Colors.white10), width: 1.5),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text(DateFormat.yMMMM(s.lang).format(data[e.key].$1), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        Text('${s.t('from_lc')} ${s.number(e.value)} ${s.currency}', style: const TextStyle(color: kSky, fontWeight: FontWeight.w800, fontSize: 12)),
+                        if (e.value == best) Text(s.t('cheapest_month'), style: const TextStyle(color: Color(0xFF4ADE80), fontSize: 10, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+              ],
             ),
+            const SizedBox(height: 20),
+            Text(sel == null ? s.t('cheapest_days') : '${s.t('cheapest_days')} • ${DateFormat.yMMMM(s.lang).format(data[sel!].$1)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 10),
+            for (final x in days)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Panel(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  onTap: () => openFlights(context, searchFor(s, widget.o, widget.d, x.$1, '')),
+                  child: Row(children: [
+                    Expanded(child: Text(s.dateLabel(DateTime.parse(x.$1)), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    Text('${s.number(x.$2)} ${s.currency}', textDirection: TextDirection.ltr, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 8),
+                    const FaIcon(FontAwesomeIcons.magnifyingGlass, size: 13, color: kSky),
+                  ]),
+                ),
+              ),
+            Text(s.t('price_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10, height: 1.7)),
           ]);
         },
       ),
@@ -454,7 +840,7 @@ class WeekendCard extends StatelessWidget {
         title: nameOf(s, deal.code),
         subtitle: '${deal.dep} → ${deal.ret}',
         badge: s.fromPrice(deal.price),
-        onTap: () => openFlights(context, searchFor(s, s.originCode, deal.code, deal.dep, deal.ret)),
+        onTap: () => push(context, CityTicketsScreen(o: s.originCode, d: deal.code, cityName: nameOf(s, deal.code), wiki: city?.wiki, dep: deal.dep, ret: deal.ret)),
       ),
     );
   }
@@ -472,7 +858,7 @@ class WeekendRow extends StatelessWidget {
       builder: (_, snap) {
         final list = snap.data ?? const <WeekendDeal>[];
         if (snap.connectionState != ConnectionState.done) {
-          return const SizedBox(height: 60, child: Center(child: CircularProgressIndicator(color: kGold, strokeWidth: 2)));
+          return const SizedBox(height: 190, child: ListSkeleton(count: 1, height: 170));
         }
         if (list.isEmpty) return const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -530,7 +916,7 @@ class _WeekendDealsState extends State<WeekendDealsScreen> {
                   child: Text(w == 0 ? s.t('this_weekend') : '${s.t('weekend_n')} +$w', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 14)),
                 ),
                 if (list == null)
-                  const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: kGold)))
+                  const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
                 else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(s.t('no_deals'), style: const TextStyle(color: kMuted)))
                 else
@@ -565,7 +951,7 @@ class PageScreen extends StatelessWidget {
       body: FutureBuilder<Map<String, dynamic>?>(
         future: Content.page(s.lang, slug),
         builder: (_, snap) {
-          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(color: kGold));
+          if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
           final p = snap.data;
           if (p == null) return Center(child: Text(s.t('page_missing')));
           final secs = (p['s'] as List? ?? const []).cast<Map>();
@@ -613,7 +999,7 @@ class WhyUsScreen extends StatelessWidget {
         future: Content.whyUs(),
         builder: (_, snap) {
           final p = snap.data;
-          if (p == null) return const Center(child: CircularProgressIndicator(color: kGold));
+          if (p == null) return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
           // الأزواج: [عنوان، عنوان فرعي، (عنوان بطاقة، نص)...]
           final rows = <Widget>[];
           for (var k = 2; k + 1 < p.length; k += 2) {

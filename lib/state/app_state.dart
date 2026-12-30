@@ -37,6 +37,8 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> saved = [];
   List<Map<String, dynamic>> recents = [];
   List<Airport> recentAirports = [];
+  /// آخر رحلة بحث عنها المستخدم: تُمرَّر وجهتها وتواريخها تلقائياً للفنادق والسيارات.
+  Map<String, dynamic>? trip;
 
   SharedPreferences? _p;
   StreamSubscription<User?>? _sub;

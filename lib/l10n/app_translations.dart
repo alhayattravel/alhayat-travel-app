@@ -257,5 +257,16 @@ class Tr {
     'cheapest_date': {'ar': 'أرخص تاريخ', 'en': 'Cheapest date', 'tr': 'En ucuz tarih'},
     'live_results': {'ar': 'نتائج مباشرة', 'en': 'Live results', 'tr': 'Canlı sonuçlar'},
     'cached_fares': {'ar': 'أرخص الأسعار', 'en': 'Cheapest fares', 'tr': 'En ucuz fiyatlar'},
+    'featured_sub': {'ar': 'أرخص الوجهات من مدينتك: اختر دولة لعرض مدنها', 'en': 'Cheapest destinations from your city: pick a country to see its cities', 'tr': 'Şehrinizden en ucuz destinasyonlar: şehirleri görmek için bir ülke seçin'},
+    'popular_cities': {'ar': 'المدن الشهيرة', 'en': 'Popular cities', 'tr': 'Popüler şehirler'},
+    'no_prices_city': {'ar': 'لا توجد أسعار متاحة الآن من هذه المدينة، جرّب مدينة أخرى.', 'en': 'No prices are available right now from this city. Try another city.', 'tr': 'Şu anda bu şehirden fiyat yok. Başka bir şehir deneyin.'},
+    'cheapest_to': {'ar': 'أرخص التذاكر إلى', 'en': 'Cheapest tickets to', 'tr': 'En ucuz biletler:'},
+    'cheapest_upcoming': {'ar': 'أرخص الأيام القادمة من', 'en': 'Cheapest upcoming days from', 'tr': 'En ucuz yaklaşan günler:'},
+    'same_weekend_deals': {'ar': 'عروض لنفس تواريخ العطلة', 'en': 'Deals for the same weekend dates', 'tr': 'Aynı hafta sonu tarihleri için fırsatlar'},
+    'cheapest_months': {'ar': 'أرخص الأشهر', 'en': 'Cheapest months', 'tr': 'En ucuz aylar'},
+    'cheapest_month': {'ar': 'أرخص شهر', 'en': 'Cheapest month', 'tr': 'En ucuz ay'},
+    'cheapest_days': {'ar': 'أرخص الأيام', 'en': 'Cheapest days', 'tr': 'En ucuz günler'},
+    'tap_month': {'ar': 'اضغط على شهر لعرض أرخص أيامه، ثم على يوم لبدء البحث', 'en': 'Tap a month to see its cheapest days, then a day to start the search', 'tr': 'Bir aya dokunup en ucuz günleri görün, sonra bir güne dokunarak aramayı başlatın'},
+    'from_lc': {'ar': 'من', 'en': 'from', 'tr': 'başlayan'},
   };
 }

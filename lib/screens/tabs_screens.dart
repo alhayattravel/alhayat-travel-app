@@ -156,12 +156,12 @@ class _ArticlesState extends State<ArticlesScreen> {
         future: _f,
         builder: (_, snap) {
           final tabs = snap.data;
-          if (tabs == null) return const Center(child: CircularProgressIndicator(color: kGold));
+          if (tabs == null) return const Padding(padding: EdgeInsets.all(16), child: ListSkeleton());
           final items = (tabs[tab]['items'] as List).cast<Map>();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Panel(
               gold: true,
-              onTap: () => push(context, const FeaturedDestinationsScreen()),
+              onTap: () => push(context, const GuidesScreen()),
               child: Row(children: [
                 const FaIcon(FontAwesomeIcons.compass, color: kGold),
                 const SizedBox(width: 12),

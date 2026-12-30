@@ -23,6 +23,23 @@ class _HotelsScreenState extends State<HotelsScreen> {
   String? error;
   bool busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // الترابط مع الطيران: وجهة الرحلة وتواريخها تملأ محرك الفنادق تلقائياً
+    final t = context.read<AppState>().trip;
+    if (t != null) {
+      city = Airport(code: '${t['d']}', city: '${t['dName'] ?? t['d']}');
+      final st = tripStayDates(t);
+      if (st != null) {
+        cin = st.$1;
+        cout = st.$2;
+      }
+      adults = ((t['a'] ?? 1) as int).clamp(1, 16);
+      children = (t['c'] ?? 0) as int;
+    }
+  }
+
   Future<void> _guests() => goldSheet(
         context,
         StatefulBuilder(builder: (ctx, set) {
@@ -55,38 +72,8 @@ class _HotelsScreenState extends State<HotelsScreen> {
       error = null;
       busy = true;
     });
-    final address = await s.api.cityEnglish(city!);
-    if (!mounted) return;
-    setState(() => busy = false);
-    final nights = cout!.difference(cin!).inDays;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ListingResultsScreen(
-          title: '${s.t('hotel_results')} • ${city!.title}',
-          icon: FontAwesomeIcons.bed,
-          summary: [
-            (FontAwesomeIcons.locationDot, city!.title),
-            (FontAwesomeIcons.calendarDays, '${ymd(cin!)} → ${ymd(cout!)} ($nights ${s.t('nights')})'),
-            (FontAwesomeIcons.bed, '$rooms ${s.t('rooms')} • ${adults + children} ${s.t('guests')}${stars > 0 ? ' • $stars ★' : ''}'),
-          ],
-          apiPath: '/hotels',
-          apiQuery: {
-            'city': address,
-            'checkin': ymd(cin!),
-            'checkout': ymd(cout!),
-            'adults': '$adults',
-            'children': '$children',
-            'rooms': '$rooms',
-            if (stars > 0) 'stars': '$stars',
-          },
-          partnerUrl: Links.hotels(
-              address: address, checkin: cin!, checkout: cout!, adults: adults, children: children, rooms: rooms, stars: stars, currency: s.currency, lang: s.lang),
-          ctaLabel: s.t('view_hotels'),
-          noteKey: 'hotels_live_soon',
-        ),
-      ),
-    );
+    await openHotelResults(context, city: city!, cin: cin!, cout: cout!, adults: adults, children: children, rooms: rooms, stars: stars);
+    if (mounted) setState(() => busy = false);
   }
 
   @override
