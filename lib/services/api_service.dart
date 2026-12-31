@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../car_models.dart';
 import '../links.dart';
 import '../models.dart';
 import '../site_data.dart';
@@ -169,6 +170,45 @@ class ApiService {
     } catch (_) {
       return null;
     }
+  }
+
+  // ===== السيارات (Worker: /api/cars/*) =====
+  Future<CarLocResult> carLocations(String term, String lang) async {
+    final j = await _get('/api/cars/locations', {'term': term, 'locale': lang});
+    final geoM = j is Map && j['geo'] is Map ? Map<String, dynamic>.from(j['geo'] as Map) : <String, dynamic>{};
+    final list = j is Map && j['results'] is List ? j['results'] as List : const [];
+    return CarLocResult(
+      CarGeo('${geoM['country'] ?? ''}', '${geoM['city'] ?? ''}'),
+      list.whereType<Map>().map((m) => CarLoc.fromApi(Map<String, dynamic>.from(m), lang)).where((e) => e.name.isNotEmpty).toList(),
+    );
+  }
+
+  Future<List<CarOffer>> _carPost(Map<String, dynamic> body) async {
+    final r = await _client
+        .post(Uri.parse('$base/api/cars/search'), headers: {..._headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 40));
+    if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+    final j = jsonDecode(utf8.decode(r.bodyBytes));
+    final list = j is Map && j['offers'] is List ? j['offers'] as List : const [];
+    final out = list.whereType<Map>().map((m) => CarOffer.fromJson(Map<String, dynamic>.from(m))).where((o) => o.total > 0 && o.name.isNotEmpty).toList();
+    if (out.isNotEmpty) {
+      final mn = out.map((o) => o.total).reduce((a, b) => a < b ? a : b);
+      for (final o in out) {
+        final rt = o.rating ?? 0;
+        o.score = o.total / mn - (rt > 0 ? rt / (rt > 5 ? 10 : 5) * .12 : 0) - (o.freeCancel ? .08 : 0) - (o.unlimited ? .04 : 0);
+      }
+    }
+    return out;
+  }
+
+  /// يرمي عند فشل الاتصال؛ قائمة فارغة = لا سيارات. [fallbackTerm]: بحث احتياطي باسم المدينة (قادم من الطيران).
+  Future<List<CarOffer>> carSearch(CarSearch q, String currency, String lang) async {
+    final first = await _carPost(q.body(currency));
+    if (first.isNotEmpty || q.fallbackTerm == null) return first;
+    final res = await carLocations(q.fallbackTerm!, lang);
+    if (res.results.isEmpty) return first;
+    final hit = res.results.firstWhere((x) => x.iata == q.pu.iata && q.pu.iata.isNotEmpty, orElse: () => res.results.first);
+    return _carPost(q.body(currency, puLoc: hit.loc));
   }
 
   // ===== عروض نهاية الأسبوع =====

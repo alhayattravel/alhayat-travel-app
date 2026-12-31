@@ -9,6 +9,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
+import '../widgets/car_strip.dart';
 import '../widgets/common.dart';
 import 'listing_results_screen.dart';
 import 'web_screen.dart';
@@ -138,7 +139,9 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
     final dest = Airport(code: '${last['d']}', city: '${search['dName'] ?? last['d']}');
     final stay = tripStayDates({'dep': legs.isNotEmpty ? legs.last['dep'] : search['dep'], 'ret': legs.isNotEmpty ? '' : search['ret']});
     if (stay == null) return const SizedBox.shrink();
-    return Container(
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+     CarsStrip(dest: dest, from: stay.$1, to: stay.$2, startCollapsed: live),
+     Container(
       color: kNavy,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
@@ -157,14 +160,15 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
           Expanded(
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: kSky, side: const BorderSide(color: kSky), minimumSize: const Size(0, 44)),
-              onPressed: () => openCarResults(context, city: dest, from: stay.$1, to: stay.$2),
+              onPressed: () => openCarsForTrip(context, dest, stay.$1, stay.$2),
               icon: const FaIcon(FontAwesomeIcons.car, size: 14),
               label: Text('${s.t('tab_cars')} • ${dest.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
             ),
           ),
         ]),
       ),
-    );
+     ),
+    ]);
   }
 
   String _route() {
