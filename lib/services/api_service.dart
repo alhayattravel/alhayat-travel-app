@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../car_models.dart';
+import '../esim_models.dart';
 import '../links.dart';
 import '../models.dart';
 import '../site_data.dart';
@@ -209,6 +212,21 @@ class ApiService {
     if (res.results.isEmpty) return first;
     final hit = res.results.firstWhere((x) => x.iata == q.pu.iata && q.pu.iata.isNotEmpty, orElse: () => res.results.first);
     return _carPost(q.body(currency, puLoc: hit.loc));
+  }
+
+  // ===== eSIM =====
+  static const String esimPath = '/api/esim/plans';
+
+  /// null = تعذّر الوصول للمسار أو رد بلا باقات (لا بيانات وهمية).
+  /// _get يرسل Origin و Referer اللذين يشترطهما الـ Worker.
+  Future<List<EsimCountry>?> esimCountries() async {
+    try {
+      final list = EsimCountry.parse(await _get(esimPath, const {}));
+      return list.isEmpty ? null : list;
+    } catch (e) {
+      debugPrint('esim: $e');
+      return null;
+    }
   }
 
   // ===== عروض نهاية الأسبوع =====

@@ -12,8 +12,10 @@ import '../widgets/common.dart';
 
 /// لوحة ويب مدمجة (بلا شريط تطبيق) لعرض النتائج الحيّة داخل شاشة أصلية.
 class WebPane extends StatefulWidget {
-  const WebPane({super.key, required this.url});
+  const WebPane({super.key, required this.url, this.quiet = false});
   final Uri url;
+  /// بلا مؤشر تحميل للتطبيق: يكتفى بمؤشر محرك البحث نفسه.
+  final bool quiet;
   @override
   State<WebPane> createState() => _WebPaneState();
 }
@@ -69,6 +71,11 @@ class _WebPaneState extends State<WebPane> {
         },
         onProgress: (p) {
           if (p > 40) _restyle();
+          if (widget.quiet && p >= 70 && !_shown) {
+            _restyle().then((_) {
+              if (mounted) setState(() => _shown = true);
+            });
+          }
           if (mounted) setState(() => _progress = p);
         },
         onPageFinished: (_) async {
@@ -126,7 +133,7 @@ class _WebPaneState extends State<WebPane> {
         child: AnimatedOpacity(
           opacity: _shown ? 0 : 1,
           duration: const Duration(milliseconds: 250),
-          child: const BrandLoader(),
+          child: widget.quiet ? const ColoredBox(color: kBg, child: SizedBox.expand()) : const BrandLoader(),
         ),
       ),
       if (_failed)

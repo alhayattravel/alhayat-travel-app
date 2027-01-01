@@ -19,7 +19,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(16);
     return Material(
       color: gold ? kNavy : kCard,
       shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: gold ? kGold.withValues(alpha: .22) : Colors.white.withValues(alpha: .07))),
@@ -40,7 +40,7 @@ class GoldButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     final child = loading
-        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: kGold))
+        ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: outlined ? kGold : kNavy))
         : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             if (icon != null) ...[FaIcon(icon, size: 16), const SizedBox(width: 10)],
             Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
@@ -227,10 +227,13 @@ class _CurrencySheetState extends State<_CurrencySheet> {
   }
 }
 
-Future<Airport?> pickAirport(BuildContext context) => goldSheet<Airport>(context, const _AirportSheet(), tall: true);
+/// [everywhere] يضيف خيار "جميع الوجهات" (رمزه ANY).
+Future<Airport?> pickAirport(BuildContext context, {bool everywhere = false}) =>
+    goldSheet<Airport>(context, _AirportSheet(everywhere: everywhere), tall: true);
 
 class _AirportSheet extends StatefulWidget {
-  const _AirportSheet();
+  const _AirportSheet({required this.everywhere});
+  final bool everywhere;
   @override
   State<_AirportSheet> createState() => _AirportSheetState();
 }
@@ -238,8 +241,21 @@ class _AirportSheet extends StatefulWidget {
 class _AirportSheetState extends State<_AirportSheet> {
   Timer? _deb;
   List<Airport>? _items;
-  bool _loading = false, _error = false;
+  bool _loading = false, _error = false, _locating = false;
   int _seq = 0;
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    final s = context.read<AppState>();
+    final a = await s.locate();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (a == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('load_error'))));
+    } else {
+      Navigator.pop(context, a);
+    }
+  }
 
   @override
   void dispose() {
@@ -310,6 +326,20 @@ class _AirportSheetState extends State<_AirportSheet> {
                   if (_items!.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(s.t('no_match'), textAlign: TextAlign.center)),
                   for (final a in _items!) tile(a, a.type == 'airport' ? FontAwesomeIcons.plane : FontAwesomeIcons.city),
                 ] else ...[
+                  if (widget.everywhere)
+                    ListTile(
+                      leading: const FaIcon(FontAwesomeIcons.earthAmericas, size: 17, color: kGold),
+                      title: Text(s.t('ux_everywhere'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      onTap: () => Navigator.pop(context, Airport(code: 'ANY', city: s.t('ux_everywhere'))),
+                    )
+                  else
+                    ListTile(
+                      leading: _locating
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kGold))
+                          : const FaIcon(FontAwesomeIcons.locationCrosshairs, size: 17, color: kGold),
+                      title: Text(s.t('ux_my_location'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      onTap: _locating ? null : _locate,
+                    ),
                   if (s.recentAirports.isNotEmpty) head(s.t('recent')),
                   for (final a in s.recentAirports) tile(a, FontAwesomeIcons.clockRotateLeft),
                   head(s.t('popular')),

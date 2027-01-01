@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// رسالة خلفية: يعرضها النظام تلقائياً إن كانت تحتوي notification.
 @pragma('vm:entry-point')
@@ -37,14 +38,37 @@ class PushService {
       if (first != null) handle(first);
 
       await fm.requestPermission();
-      await fm.subscribeToTopic('all');
-      await setLanguage(lang);
+      if (await enabled()) {
+        await fm.subscribeToTopic('all');
+        await setLanguage(lang);
+      }
     } catch (e) {
       debugPrint('push: $e');
     }
   }
 
+  static Future<bool> enabled() async => !((await SharedPreferences.getInstance()).getBool('push_off') ?? false);
+
+  /// خيار "إشعارات العروض" في الإعدادات.
+  static Future<void> setEnabled(bool on, String lang) async {
+    (await SharedPreferences.getInstance()).setBool('push_off', !on);
+    try {
+      final fm = FirebaseMessaging.instance;
+      if (on) {
+        await fm.subscribeToTopic('all');
+        await setLanguage(lang);
+      } else {
+        for (final t in const ['all', 'lang_ar', 'lang_en', 'lang_tr']) {
+          await fm.unsubscribeFromTopic(t);
+        }
+      }
+    } catch (e) {
+      debugPrint('push toggle: $e');
+    }
+  }
+
   static Future<void> setLanguage(String lang) async {
+    if (!await enabled()) return;
     try {
       for (final l in const ['ar', 'en', 'tr']) {
         if (l == lang) {

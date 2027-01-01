@@ -9,7 +9,7 @@ import 'screens/account_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
 import 'external.dart';
-import 'screens/tabs_screens.dart';
+import 'screens/drops_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/push_service.dart';
@@ -151,34 +151,32 @@ class _MainShellState extends State<MainShell> {
       if (!visited.contains(k)) return const SizedBox.shrink(); // تحميل كسول
       return switch (k) {
         0 => const HomeScreen(),
-        1 => const FavoritesScreen(),
-        2 => const DealsScreen(),
-        3 => const ArticlesScreen(),
+        1 => const DropsScreen(),
+        2 => const FavoritesScreen(),
         _ => const AccountScreen(),
       };
     }
 
     NavigationDestination item(IconData icon, String key) =>
-        NavigationDestination(icon: FaIcon(icon, size: 19, color: kMuted), selectedIcon: FaIcon(icon, size: 19, color: kSky), label: s.t(key));
+        NavigationDestination(icon: FaIcon(icon, size: 19, color: kMuted), selectedIcon: FaIcon(icon, size: 19, color: kNavy), label: s.t(key));
 
     return Scaffold(
-      body: IndexedStack(index: i, children: [for (var k = 0; k < 5; k++) page(k)]),
+      body: IndexedStack(index: i, children: [for (var k = 0; k < 4; k++) page(k)]),
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarThemeData(
           backgroundColor: kBg,
-          indicatorColor: kField,
+          indicatorColor: kGold,
           height: 68,
           labelTextStyle: WidgetStateProperty.resolveWith(
-              (st) => TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: st.contains(WidgetState.selected) ? kSky : kMuted)),
+              (st) => TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: st.contains(WidgetState.selected) ? kGold : kMuted)),
         ),
         child: NavigationBar(
           selectedIndex: i,
           onDestinationSelected: s.goTab,
           destinations: [
             item(FontAwesomeIcons.house, 'nav_home'),
+            item(FontAwesomeIcons.tags, 'ux_drops'),
             item(FontAwesomeIcons.heart, 'nav_saved'),
-            item(FontAwesomeIcons.tags, 'deals'),
-            item(FontAwesomeIcons.newspaper, 'articles'),
             item(FontAwesomeIcons.user, 'nav_profile'),
           ],
         ),

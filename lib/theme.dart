@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const Color kBg = Color(0xFF070D1E);
+const Color kBg = Color(0xFF0A1128);
 const Color kNavy = Color(0xFF0A1128);
-const Color kCard = Color(0xFF0D1527);
-const Color kField = Color(0xFF111A36);
-const Color kLine = Color(0xFF24304D);
+const Color kCard = Color(0xFF131C38);
+const Color kField = Color(0xFF1A2546);
+const Color kLine = Color(0xFF2A3760);
 const Color kGold = Color(0xFFD4AF37);
-const Color kSky = Color(0xFF38BDF8);
-const Color kMuted = Color(0xFF94A3B8);
+const Color kSky = Color(0xFFD4AF37);
+const Color kMuted = Color(0xFFB0B8C8);
 
 class _FadeTransitions extends PageTransitionsBuilder {
   const _FadeTransitions();

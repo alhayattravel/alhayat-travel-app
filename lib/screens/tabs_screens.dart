@@ -6,17 +6,15 @@ import 'package:provider/provider.dart';
 
 import '../data/content.dart';
 import '../external.dart';
-import '../site_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import 'discover_screens.dart';
-import 'flight_results_screen.dart';
 
-/// تبويب العروض: عروض لوحة التحكم (Firestore) + عطلات الأسبوع + أرخص الوجهات.
-class DealsScreen extends StatelessWidget {
-  const DealsScreen({super.key});
+/// عروض لوحة التحكم (Firestore: alh_real_offers).
+class AdminOffers extends StatelessWidget {
+  const AdminOffers({super.key});
 
   Stream<List<Map<String, dynamic>>>? _offers(AppState s) {
     if (!s.auth.firebaseReady) return null;
@@ -40,48 +38,18 @@ class DealsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final stream = _offers(s);
-    final countries = kCountries.where((c) => c.cities.any((x) => x.code != s.originCode)).take(10).toList();
-    return Scaffold(
-      appBar: AppBar(title: Text(s.t('deals')), actions: const [HeaderActions()]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (stream != null)
-          StreamBuilder<List<Map<String, dynamic>>>(
-            stream: stream,
-            builder: (_, snap) {
-              final list = snap.data ?? const [];
-              if (list.isEmpty) return const SizedBox.shrink();
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SectionTitle(s.t('live_offers'), FontAwesomeIcons.fire, color: const Color(0xFFFB923C)),
-                for (final o in list) _offerCard(context, s, o),
-                const SizedBox(height: 10),
-              ]);
-            },
-          ),
-        const WeekendRow(),
-        const SizedBox(height: 20),
-        SectionTitle(s.t('cheapest_now'), FontAwesomeIcons.tags, color: const Color(0xFF34D399)),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1,
-          children: [
-            for (final c in countries)
-              () {
-                final city = c.cities.firstWhere((x) => x.code != s.originCode);
-                return ImageCard(
-                  key: ValueKey('dl|${city.code}|${s.originCode}|${s.currency}'),
-                  wiki: city.wiki,
-                  title: '${c.flag} ${city.name(s.lang)}',
-                  price: s.api.cheapest(s.originCode, city.code, s.currency, s.lang),
-                  onTap: () => openRoute(context, s.originCode, city.code),
-                );
-              }(),
-          ],
-        ),
-      ]),
+    if (stream == null) return const SizedBox.shrink();
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SizedBox(height: 16),
+          SectionTitle(s.t('live_offers'), FontAwesomeIcons.fire),
+          for (final o in list) _offerCard(context, s, o),
+        ]);
+      },
     );
   }
 

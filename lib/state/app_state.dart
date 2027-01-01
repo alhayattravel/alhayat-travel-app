@@ -35,6 +35,8 @@ class AppState extends ChangeNotifier {
   Airport? _originPicked;
   User? user;
   int tabIndex = 0;
+  int imageTurn = 0; // يتغير مع كل فتح/عودة للرئيسية لتبديل صور البطاقات
+  List<Map<String, dynamic>> alerts = [];
   List<Map<String, dynamic>> saved = [];
   List<Map<String, dynamic>> recents = [];
   List<Airport> recentAirports = [];
@@ -88,6 +90,9 @@ class AppState extends ChangeNotifier {
       unawaited(_geoDetect());
     }
 
+    imageTurn = (p.getInt('img_turn') ?? 0) + 1;
+    p.setInt('img_turn', imageTurn);
+    alerts = _decode(p.getString('alerts'));
     saved = _decode(p.getString('saved'));
     recents = _decode(p.getString('recents'));
     recentAirports = _decode(p.getString('airports')).map(Airport.fromMap).toList();
@@ -232,7 +237,41 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void rotateImages() {
+    imageTurn++;
+    _p?.setInt('img_turn', imageTurn);
+    notifyListeners();
+  }
+
+  /// "موقعي الحالي": تحديد تقريبي عبر الـ IP (بلا صلاحيات).
+  Future<Airport?> locate() async {
+    try {
+      final g = await GeoService.detect();
+      return g == null ? null : await _airportFor(g);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ===== تتبع الأسعار (محلي على هذا الجهاز) =====
+  bool hasAlert(Map<String, dynamic> m) => alerts.any((e) => searchId(e) == searchId(m));
+
+  void addAlert(Map<String, dynamic> m, double? price) {
+    if (hasAlert(m)) return;
+    alerts.insert(0, {...m, 'base': price, 'cur': currency});
+    _p?.setString('alerts', jsonEncode(alerts));
+    notifyListeners();
+  }
+
+  void removeAlert(Map<String, dynamic> m) {
+    final id = searchId(m);
+    alerts.removeWhere((e) => searchId(e) == id);
+    _p?.setString('alerts', jsonEncode(alerts));
+    notifyListeners();
+  }
+
   void goTab(int i) {
+    if (i == 0 && tabIndex != 0) imageTurn++;
     tabIndex = i;
     notifyListeners();
   }
@@ -272,6 +311,8 @@ class AppState extends ChangeNotifier {
   void clearLocal() {
     saved.clear();
     recents.clear();
+    alerts.clear();
+    _p?.remove('alerts');
     _p?.remove('saved');
     _p?.remove('recents');
     notifyListeners();

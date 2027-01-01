@@ -1,4 +1,5 @@
 import 'cars_translations.dart';
+import 'ux_translations.dart';
 
 /// ترجمات التطبيق: العربية (ar) والإنجليزية (en) والتركية (tr).
 class Tr {
@@ -12,6 +13,7 @@ class Tr {
 
   static const Map<String, Map<String, String>> _d = {
     ...kCarTr,
+    ...kUxTr,
     'app_name': {'ar': 'ALHAYAT TRAVEL', 'en': 'ALHAYAT TRAVEL', 'tr': 'ALHAYAT TRAVEL'},
     'tagline': {
       'ar': 'قارن أسعار السفر واحجز بأفضل سعر',
