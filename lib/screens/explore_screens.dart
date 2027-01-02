@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalog.dart';
+import '../data/esim_geo.dart';
 import '../models.dart';
 import '../services/deals.dart';
 import '../site_data.dart';
@@ -71,11 +72,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final Set<String> filters = {};
   int limit = _page;
   String _origin = '';
+  String _lang = '';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final s = Provider.of<AppState>(context);
+    if (s.lang != _lang) {
+      _lang = s.lang;
+      Catalog.loadWorld(s.lang).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
     if (s.originCode == _origin) return;
     _origin = s.originCode;
     limit = _page;
@@ -105,6 +113,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (x.code != s.originCode && _themeOk([x.code])) entries.add((country, [x]));
       }
     }
+    // دول الدليل الأساسي بترتيبها، ثم بقية العالم أبجدياً
+    if (country == null) {
+      final first = {for (final c in kCountries) c.iso};
+      final rest = entries.where((e) => !first.contains(e.$1.iso)).toList()..sort((a, b) => a.$1.name(s.lang).compareTo(b.$1.name(s.lang)));
+      entries.removeWhere((e) => !first.contains(e.$1.iso));
+      entries.addAll(rest);
+    }
+    // الفرز حسب السعر/المباشر يحتاج أسعار الدفعة كاملة؛ غير ذلك تُعرض كل القائمة ويُحمَّل سعر كل بطاقة عند ظهورها
+    final priceFilter = filters.contains('ux_f_cheap') || filters.contains('ux_f_direct');
     final more = limit < entries.length;
     final codes = [for (final e in entries.take(limit)) for (final x in e.$2) x.code];
 
@@ -117,7 +134,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
         originButton(context, s),
         FilterStrip(keys: _filters, selected: filters, onTap: _toggle),
         Expanded(
-          child: DealsBuilder(
+          child: !priceFilter
+              ? ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                  itemCount: entries.length,
+                  itemBuilder: (_, i) {
+                    final (c, cities) = entries[i];
+                    return Padding(
+                      key: ValueKey('lz|${s.originCode}|${s.currency}|${c.iso}|${cities.first.code}'),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(height: 180, child: _LazyCard(country: c, cities: cities, isCountry: country == null)),
+                    );
+                  },
+                )
+              : DealsBuilder(
             codes: codes,
             builder: (context, deals, done) {
               Deal? best(List<City> cs) {
@@ -174,6 +204,58 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// بطاقة دولة أو مدينة تطلب سعرها فقط حين تبقى ظاهرة (تمرير سلس لأكثر من 200 دولة).
+class _LazyCard extends StatefulWidget {
+  const _LazyCard({required this.country, required this.cities, required this.isCountry});
+  final Country country;
+  final List<City> cities;
+  final bool isCountry;
+  @override
+  State<_LazyCard> createState() => _LazyCardState();
+}
+
+class _LazyCardState extends State<_LazyCard> {
+  Deal? deal;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    for (final x in widget.cities) {
+      if (!mounted) return;
+      final s = context.read<AppState>();
+      final d = await Deals.load(s, s.originCode, x.code);
+      if (!mounted) return;
+      if (d != null && (deal == null || d.price < deal!.price)) setState(() => deal = d);
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final c = widget.country;
+    final city = widget.cities.first;
+    final landmark = widget.isCountry && !kCountries.any((k) => k.iso == c.iso) ? kIsoLandmarks[c.iso] : null;
+    return DealCard(
+      title: widget.isCountry ? '${c.flag} ${c.name(s.lang)}' : city.name(s.lang),
+      subtitle: widget.isCountry ? null : c.name(s.lang),
+      wiki: landmark ?? cityWiki(s, city.code, s.imageTurn),
+      deal: deal,
+      loading: loading,
+      onTap: () => push(
+        context,
+        widget.isCountry ? ExploreScreen(country: c) : CityDealsScreen(o: s.originCode, d: city.code, cityName: city.name(s.lang)),
+      ),
     );
   }
 }

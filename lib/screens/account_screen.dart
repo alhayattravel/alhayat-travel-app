@@ -30,18 +30,19 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final u = s.user;
-    final label = (u?.displayName ?? '').isNotEmpty ? u!.displayName! : (u?.email ?? '');
+    final name = u?.displayName ?? s.session?.name ?? '';
+    final label = name.isNotEmpty ? name : (u?.email ?? s.session?.email ?? '');
     return Scaffold(
       appBar: AppBar(title: Text(s.t('nav_profile')), actions: const [HeaderActions()]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (u == null)
+        if (!s.signedIn)
           GoldButton(label: s.t('ux_sign_cta'), onPressed: () => push(context, const LoginScreen()))
         else
           Column(children: [
             CircleAvatar(
               radius: 36,
               backgroundColor: kGold,
-              foregroundImage: u.photoURL == null ? null : NetworkImage(u.photoURL!),
+              foregroundImage: u?.photoURL == null ? null : NetworkImage(u!.photoURL!),
               child: Text(label.isEmpty ? '?' : label.characters.first.toUpperCase(), style: const TextStyle(color: kNavy, fontSize: 28, fontWeight: FontWeight.w900)),
             ),
             const SizedBox(height: 10),
@@ -52,6 +53,12 @@ class AccountScreen extends StatelessWidget {
           _row(Icons.person_outline, s.t('ux_your_data'), () => push(context, u == null ? const LoginScreen() : const DataScreen())),
           _row(Icons.settings_outlined, s.t('ux_settings'), () => push(context, const SettingsScreen())),
           _row(Icons.help_outline, s.t('ux_support'), () => push(context, const SupportScreen())),
+          // جلسة محفوظة دون اتصال بالحساب بعد: يبقى الخروج متاحاً
+          if (u == null && s.signedIn)
+            _row(Icons.logout, s.t('logout'), () async {
+              await s.auth.signOut();
+              await s.endSession();
+            }),
         ]),
         if (u != null) ...[
           const SizedBox(height: 20),
@@ -119,6 +126,7 @@ class _DataScreenState extends State<DataScreen> {
     setState(() => busy = true);
     try {
       await s.auth.deleteAccount(password: pw.text);
+      await s.endSession();
       s.clearLocal();
       messenger.showSnackBar(SnackBar(content: Text(s.t('deleted_ok'))));
       nav.pop();
@@ -149,6 +157,7 @@ class _DataScreenState extends State<DataScreen> {
             _row(Icons.logout, s.t('logout'), () async {
               final nav = Navigator.of(context);
               await s.auth.signOut();
+              await s.endSession();
               nav.pop();
             }),
             _row(Icons.delete_outline, s.t('delete_account'), () {

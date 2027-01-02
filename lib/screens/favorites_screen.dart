@@ -19,7 +19,7 @@ class FavoritesScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('nav_saved')), actions: const [HeaderActions()]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (s.user == null)
+        if (!s.signedIn)
           Panel(
             child: Column(children: [
               Text(s.t('login_to_sync'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, height: 1.7)),
@@ -27,7 +27,7 @@ class FavoritesScreen extends StatelessWidget {
               GoldButton(label: s.t('login'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()))),
             ]),
           ),
-        if (s.user != null && s.alerts.isNotEmpty) ...[
+        if (s.signedIn && s.alerts.isNotEmpty) ...[
           Text(s.t('ux_alerts'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           const SizedBox(height: 4),
           Text(s.t('ux_alerts_note'), style: const TextStyle(color: kMuted, fontSize: 11, height: 1.6)),

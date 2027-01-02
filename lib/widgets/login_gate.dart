@@ -10,7 +10,7 @@ import 'common.dart';
 /// true إن كان المستخدم مسجلاً؛ وإلا تظهر نافذة تطلب تسجيل الدخول.
 Future<bool> requireLogin(BuildContext context) async {
   final s = context.read<AppState>();
-  if (s.user != null) return true;
+  if (s.signedIn) return true;
   final go = await goldSheet<bool>(
     context,
     Builder(
@@ -29,5 +29,5 @@ Future<bool> requireLogin(BuildContext context) async {
   if (go == true && context.mounted) {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
-  return s.auth.currentUser != null;
+  return s.auth.currentUser != null || s.signedIn;
 }

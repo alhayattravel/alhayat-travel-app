@@ -15,6 +15,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/geo_service.dart';
 import '../services/push_service.dart';
+import '../services/session_service.dart';
 import '../site_data.dart';
 
 const Map<String, String> _tzCurrency = {
@@ -36,6 +37,9 @@ class AppState extends ChangeNotifier {
   String originCode = 'DXB';
   Airport? _originPicked;
   User? user;
+  SavedSession? session;
+  /// مسجّل الدخول ما لم يضغط المستخدم "تسجيل الخروج" أو "حذف الحساب".
+  bool get signedIn => user != null || session != null;
   int tabIndex = 0;
   int imageTurn = 0; // يتغير مع كل فتح/عودة للرئيسية لتبديل صور البطاقات
   List<Map<String, dynamic>> alerts = [];
@@ -104,12 +108,36 @@ class AppState extends ChangeNotifier {
     saved = _decode(p.getString('saved'));
     recents = _decode(p.getString('recents'));
     recentAirports = _decode(p.getString('airports')).map(Airport.fromMap).toList();
+    session = SavedSession.load(p);
     user = auth.currentUser;
+    if (user != null) _remember(user!);
     _sub = auth.authChanges.listen((u) async {
       user = u;
+      if (u != null) _remember(u);
       notifyListeners();
       if (u != null) await _pull(u.uid);
     });
+    if (user == null && (session?.google ?? false) && auth.firebaseReady) {
+      // مهلة قصيرة ليستعيد Firebase جلسته أولاً
+      unawaited(Future<void>.delayed(const Duration(seconds: 2), () async {
+        if (user == null && session != null) await SavedSession.restoreGoogle(() => user == null && session != null);
+      }));
+    }
+  }
+
+  void _remember(User u) {
+    session = SavedSession.of(u);
+    final p = _p;
+    if (p != null) session!.save(p);
+  }
+
+  /// تُستدعى فقط بعد تسجيل الخروج أو حذف الحساب.
+  Future<void> endSession() async {
+    session = null;
+    user = auth.currentUser;
+    final p = _p;
+    if (p != null) await SavedSession.clear(p);
+    notifyListeners();
   }
 
   bool _manualCur = false;
