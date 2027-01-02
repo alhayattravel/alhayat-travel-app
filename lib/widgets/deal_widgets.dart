@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../data/catalog.dart';
 import '../services/deals.dart';
 import '../site_data.dart';
 import '../state/app_state.dart';
@@ -33,7 +34,7 @@ String cityWiki(AppState s, String code, [int turn = 0]) {
 }
 
 Country? countryOf(String code) {
-  for (final c in kCountries) {
+  for (final c in Catalog.countries) {
     if (c.cities.any((x) => x.code == code)) return c;
   }
   return null;
@@ -41,8 +42,9 @@ Country? countryOf(String code) {
 
 /// يحمّل عروض مجموعة وجهات من مدينة المستخدم ويعيد البناء مع وصول كل نتيجة.
 class DealsBuilder extends StatefulWidget {
-  const DealsBuilder({super.key, required this.codes, required this.builder});
+  const DealsBuilder({super.key, required this.codes, required this.builder, this.roundOnly = false});
   final List<String> codes;
+  final bool roundOnly; // رحلات ذهاب وعودة فقط
   final Widget Function(BuildContext context, Map<String, Deal> deals, bool done) builder;
   @override
   State<DealsBuilder> createState() => _DealsBuilderState();
@@ -50,6 +52,7 @@ class DealsBuilder extends StatefulWidget {
 
 class _DealsBuilderState extends State<DealsBuilder> {
   Map<String, Deal> deals = {};
+  final Set<String> _asked = {};
   int pending = 0, seq = 0;
   String key = '';
 
@@ -65,17 +68,22 @@ class _DealsBuilderState extends State<DealsBuilder> {
     _start();
   }
 
+  /// يطلب الوجهات الجديدة فقط؛ تغيير المدينة أو العملة يعيد البدء.
   void _start() {
     final s = Provider.of<AppState>(context);
-    final k = '${s.originCode}|${s.currency}|${widget.codes.join(',')}';
-    if (k == key) return;
-    key = k;
-    final my = ++seq;
-    final codes = widget.codes.where((c) => c != s.originCode).toList();
-    deals = {};
-    pending = codes.length;
-    for (final code in codes) {
-      Deals.load(s, s.originCode, code).then((d) {
+    final k = '${s.originCode}|${s.currency}';
+    if (k != key) {
+      key = k;
+      seq++;
+      deals = {};
+      _asked.clear();
+      pending = 0;
+    }
+    final my = seq;
+    for (final code in widget.codes) {
+      if (code == s.originCode || !_asked.add(code)) continue;
+      pending++;
+      Deals.load(s, s.originCode, code, roundOnly: widget.roundOnly).then((d) {
         if (!mounted || my != seq) return;
         setState(() {
           pending--;

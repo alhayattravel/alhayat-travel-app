@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -7,7 +8,8 @@ import '../esim_models.dart';
 import '../external.dart';
 import '../links.dart';
 import '../services/fx_service.dart';
-import '../site_data.dart';
+import '../data/esim_geo.dart';
+import '../data/geo_names.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
@@ -15,16 +17,56 @@ import '../widgets/common.dart';
 
 const String _code = 'ALHAYAT5';
 const List<String> _popular = ['TR', 'AE', 'SA', 'EG', 'TH', 'GB', 'FR', 'IT', 'ES', 'MY', 'GE', 'US'];
+const String _anyImage = 'https://images.unsplash.com/photo-1775176159036-9652b5b91a22?fm=jpg&q=70&w=600&auto=format&fit=crop';
 
-String _flag(String iso) => iso.length != 2 ? '🌍' : String.fromCharCodes(iso.codeUnits.map((c) => 0x1F1E6 + c - 65));
+String _norm(String x) => x
+    .toLowerCase()
+    .replaceAll('ü', 'u')
+    .replaceAll('ô', 'o')
+    .replaceAll('é', 'e')
+    .replaceAll('ç', 'c')
+    .replaceAll('å', 'a')
+    .replaceAll('ã', 'a')
+    .replaceAll('í', 'i')
+    .replaceAll('&', ' and ')
+    .replaceAll(RegExp(r'\(.*?\)'), ' ')
+    .replaceAll(RegExp(r'\b(countries|areas|regions|destinations|plus|esim|data|only)\b'), ' ')
+    .replaceAll(RegExp(r'\bst\b\.?'), 'saint')
+    .replaceAll(RegExp(r'[0-9+.,’\x27_-]'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
-/// يطابق دولة الخادم مع دول التطبيق (للعلم والاسم المترجم).
-Country? _known(EsimCountry c) {
-  final names = c.allNames.map((n) => n.toLowerCase()).toSet();
-  for (final k in kCountries) {
-    if (k.iso == c.iso || names.contains(k.en.toLowerCase()) || names.contains(k.ar)) return k;
+/// أسماء يستخدمها المزوّدون وتختلف عن الاسم المعياري.
+const Map<String, String> _aliases = {
+  'usa': 'US', 'united states of america': 'US', 'america': 'US', 'uk': 'GB', 'great britain': 'GB', 'england': 'GB', 'uae': 'AE', 'turkey': 'TR',
+  'czech republic': 'CZ', 'hong kong': 'HK', 'macau': 'MO', 'macao': 'MO', 'korea': 'KR', 'republic of korea': 'KR', 'ivory coast': 'CI', 'cape verde': 'CV',
+  'burma': 'MM', 'swaziland': 'SZ', 'macedonia': 'MK', 'bosnia': 'BA', 'vatican': 'VA', 'russian federation': 'RU', 'viet nam': 'VN', 'holland': 'NL',
+  'palestine': 'PS', 'democratic republic of the congo': 'CD', 'dr congo': 'CD', 'congo': 'CG', 'republic of the congo': 'CG', 'east timor': 'TL',
+  'brunei darussalam': 'BN', 'reunion': 'RE', 'saint martin': 'MF', 'saint maarten': 'SX', 'bonaire': 'BQ', 'moldova republic of': 'MD',
+};
+
+final Map<String, String> _isoByName = {
+  for (final e in kGeoNames.entries) _norm(e.value[1]): e.key,
+  ..._aliases,
+};
+
+/// ما يُعرف عن مدخل الخادم: رمز الدولة أو المنطقة.
+({String iso, List<String>? region}) _place(EsimCountry c) {
+  if (kGeoNames.containsKey(c.iso)) return (iso: c.iso, region: null);
+  for (final raw in c.allNames) {
+    final n = _norm(raw);
+    final region = kRegions[n];
+    if (region != null) return (iso: '', region: region);
+    final iso = _isoByName[n] ?? (kGeoNames.containsKey(raw.toUpperCase()) ? raw.toUpperCase() : null);
+    if (iso != null) return (iso: iso, region: null);
   }
-  return null;
+  // مثل "Europe Lite": أطول منطقة يبدأ بها الاسم
+  for (final raw in c.allNames) {
+    final n = _norm(raw);
+    final keys = kRegions.keys.where((k) => n.startsWith('$k ')).toList()..sort((a, b) => b.length - a.length);
+    if (keys.isNotEmpty) return (iso: '', region: kRegions[keys.first]);
+  }
+  return (iso: '', region: null);
 }
 
 class EsimScreen extends StatefulWidget {
@@ -36,7 +78,6 @@ class EsimScreen extends StatefulWidget {
 class _EsimScreenState extends State<EsimScreen> {
   late Future<(List<EsimCountry>?, Map<String, double>?)> _f;
   String q = '';
-  EsimCountry? selected;
 
   @override
   void initState() {
@@ -53,8 +94,21 @@ class _EsimScreenState extends State<EsimScreen> {
     }();
   }
 
-  String _name(AppState s, EsimCountry c) => c.names[s.lang] ?? _known(c)?.name(s.lang) ?? c.name(s.lang);
-  String _isoOf(EsimCountry c) => c.iso.isNotEmpty ? c.iso : (_known(c)?.iso ?? '');
+  String _name(AppState s, EsimCountry c) {
+    final given = c.names[s.lang];
+    if (given != null && (s.lang == 'en' || given != c.names[''])) return given;
+    final i = s.lang == 'ar' ? 0 : (s.lang == 'tr' ? 2 : 1);
+    final p = _place(c);
+    if (p.region != null) return p.region![i];
+    return kGeoNames[p.iso]?[i] ?? c.name(s.lang);
+  }
+
+  Widget _image(EsimCountry c) {
+    final p = _place(c);
+    final wiki = p.region?[3] ?? kIsoLandmarks[p.iso];
+    if (wiki != null) return WikiImage(wiki);
+    return CachedNetworkImage(imageUrl: _anyImage, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: kField));
+  }
 
   /// السعر بعملة التطبيق؛ وبالدولار إن لم يتوفر سعر الصرف.
   String _money(AppState s, Map<String, double>? rates, double usd) {
@@ -91,112 +145,121 @@ class _EsimScreenState extends State<EsimScreen> {
     final s = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: const Text('Travel eSIM'), actions: const [HeaderActions()]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        _banner(s),
-        const SizedBox(height: 14),
-        FutureBuilder<(List<EsimCountry>?, Map<String, double>?)>(
-          future: _f,
-          builder: (_, snap) {
-            if (snap.connectionState != ConnectionState.done) return const ListSkeleton();
-            final countries = snap.data?.$1;
-            if (countries == null) {
-              return Column(children: [
-                Padding(padding: const EdgeInsets.all(20), child: Text(s.t('ux_esim_unavailable'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, height: 1.8))),
-                GoldButton(label: s.t('retry'), onPressed: () => setState(_load)),
-                const SizedBox(height: 10),
-                GoldButton(label: s.t('open_esim'), outlined: true, onPressed: () => openExternal(context, Uri.parse('${Links.site}/index.html?go=esim'))),
-              ]);
-            }
-            return _content(s, countries, snap.data?.$2);
-          },
-        ),
-        const SizedBox(height: 16),
-        Text(s.t('partners_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10)),
-        TextButton(
-          onPressed: () => openExternal(context, Uri.parse(FxService.source)),
-          child: const Text('Rates By Exchange Rate API', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 10, color: kMuted)),
-        ),
-      ]),
+      body: FutureBuilder<(List<EsimCountry>?, Map<String, double>?)>(
+        future: _f,
+        builder: (_, snap) {
+          final done = snap.connectionState == ConnectionState.done;
+          final countries = snap.data?.$1;
+          return CustomScrollView(slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              sliver: SliverList.list(children: [
+                _banner(s),
+                const SizedBox(height: 14),
+                if (!done) const ListSkeleton(),
+                if (done && countries == null) ...[
+                  Padding(padding: const EdgeInsets.all(20), child: Text(s.t('ux_esim_unavailable'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, height: 1.8))),
+                  GoldButton(label: s.t('retry'), onPressed: () => setState(_load)),
+                  const SizedBox(height: 10),
+                  GoldButton(label: s.t('open_esim'), outlined: true, onPressed: () => openExternal(context, Uri.parse('${Links.site}/index.html?go=esim'))),
+                ],
+                if (done && countries != null)
+                  TextField(
+                    onChanged: (v) => setState(() => q = v.trim()),
+                    decoration: InputDecoration(hintText: s.t('ux_search_country'), prefixIcon: const Icon(Icons.search, color: kGold)),
+                  ),
+              ]),
+            ),
+            if (done && countries != null) _grid(s, countries, snap.data?.$2),
+          ]);
+        },
+      ),
     );
   }
 
-  Widget _content(AppState s, List<EsimCountry> all, Map<String, double>? rates) {
+  /// كل الدول والمناطق بعمودين، الأكثر طلباً أولاً.
+  Widget _grid(AppState s, List<EsimCountry> all, Map<String, double>? rates) {
     var list = all;
     if (q.isNotEmpty) {
       final needle = q.toLowerCase();
       list = all.where((c) => [...c.allNames, _name(s, c), c.iso].join(' ').toLowerCase().contains(needle)).toList();
     } else {
       int rank(EsimCountry c) {
-        final i = _popular.indexOf(_isoOf(c));
+        final i = _popular.indexOf(_place(c).iso);
         return i < 0 ? _popular.length : i;
       }
 
-      list = [...all]..sort((a, b) => rank(a).compareTo(rank(b)));
-      list = list.take(12).toList();
+      list = [...all]..sort((a, b) {
+          final r = rank(a).compareTo(rank(b));
+          return r != 0 ? r : _name(s, a).compareTo(_name(s, b));
+        });
     }
-    final sel = selected;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
-        onChanged: (v) => setState(() {
-          q = v.trim();
-          selected = null;
-        }),
-        decoration: InputDecoration(hintText: s.t('ux_search_country'), prefixIcon: const Icon(Icons.search, color: kGold)),
-      ),
-      const SizedBox(height: 14),
-      if (list.isEmpty) Text(s.t('no_match'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted)),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final c in list)
-          SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 32 - 16) / 3,
-            child: Material(
-              color: kCard,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: identical(sel, c) ? kGold : kLine)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => selected = c),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(children: [
-                    Text(_flag(_isoOf(c)), style: const TextStyle(fontSize: 26)),
-                    Text(_name(s, c), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                    Text('${s.t('from_lc')} ${_money(s, rates, c.minPriceUsd)}',
-                        textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(color: kGold, fontSize: 10, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-      ]),
-      if (sel != null) ...[
-        const SizedBox(height: 18),
-        Text(_name(s, sel), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 10),
-        for (final p in sel.plans)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(
-              child: Row(children: [
-                const FaIcon(FontAwesomeIcons.simCard, color: kGold),
-                const SizedBox(width: 12),
-                Expanded(
+    if (list.isEmpty) {
+      return SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(24), child: Text(s.t('no_match'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted))));
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      sliver: SliverGrid.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .82),
+        itemCount: list.length,
+        itemBuilder: (_, i) {
+          final c = list[i];
+          return Material(
+            key: ValueKey(c.names['']),
+            color: kCard,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kLine)),
+            child: InkWell(
+              onTap: () => _plans(s, c, rates),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: _image(c)),
+                Padding(
+                  padding: const EdgeInsets.all(10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.data.isNotEmpty ? p.data : p.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                    if (p.data.isNotEmpty && p.title.isNotEmpty) Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 11)),
-                    if (p.validity.isNotEmpty)
-                      Text(int.tryParse(p.validity) != null ? '${p.validity} ${s.t('days_n')}' : p.validity, style: const TextStyle(color: kMuted, fontSize: 12)),
-                    Text(_money(s, rates, p.priceUsd), textDirection: TextDirection.ltr, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+                    Text(_name(s, c), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                    Text('${s.t('from_lc')} ${_money(s, rates, c.minPriceUsd)}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
                   ]),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy),
-                  onPressed: () => openExternal(context, Uri.parse(p.buyUrl)),
-                  child: Text(s.t('ux_buy'), style: const TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ]),
             ),
-          ),
-      ],
-    ]);
+          );
+        },
+      ),
+    );
   }
+
+  /// باقات الدولة المختارة في نافذة من الأسفل.
+  Future<void> _plans(AppState s, EsimCountry sel, Map<String, double>? rates) => goldSheet(
+        context,
+        ListView(padding: const EdgeInsets.all(16), children: [
+          Text(_name(s, sel), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          for (final p in sel.plans)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                child: Row(children: [
+                  const FaIcon(FontAwesomeIcons.simCard, color: kGold),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.data.isNotEmpty ? p.data : p.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                      if (p.data.isNotEmpty && p.title.isNotEmpty) Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 11)),
+                      if (p.validity.isNotEmpty)
+                        Text(int.tryParse(p.validity) != null ? '${p.validity} ${s.t('days_n')}' : p.validity, style: const TextStyle(color: kMuted, fontSize: 12)),
+                      Text(_money(s, rates, p.priceUsd), textDirection: TextDirection.ltr, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+                    ]),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy),
+                    onPressed: () => openExternal(context, Uri.parse(p.buyUrl)),
+                    child: Text(s.t('ux_buy'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
+        tall: true,
+      );
 }

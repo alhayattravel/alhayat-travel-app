@@ -4,14 +4,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../links.dart';
-import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
-import '../widgets/car_strip.dart';
 import '../widgets/common.dart';
 import '../widgets/login_gate.dart';
 import 'flights_screen.dart';
-import 'listing_results_screen.dart';
 import 'web_screen.dart';
 
 /// نتائج بحث الطيران أصلية بالكامل (تُحفظ في آخر عمليات البحث).
@@ -42,45 +39,6 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
   List<Map<String, dynamic>> get _legs {
     final l = Links.legsOf(search);
     return l.length > 1 ? l : [];
-  }
-
-  /// نفس ترابط الموقع: فنادق وسيارات مدينة الوصول بتواريخ الرحلة دون إعادة إدخال.
-  Widget _linked(AppState s) {
-    final legs = _legs;
-    final last = legs.isNotEmpty ? legs.last : search;
-    final dest = Airport(code: '${last['d']}', city: '${search['dName'] ?? last['d']}');
-    final stay = tripStayDates({'dep': legs.isNotEmpty ? legs.last['dep'] : search['dep'], 'ret': legs.isNotEmpty ? '' : search['ret']});
-    if (stay == null) return const SizedBox.shrink();
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-     CarsStrip(dest: dest, from: stay.$1, to: stay.$2, startCollapsed: true),
-     Container(
-      color: kNavy,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: SafeArea(
-        top: false,
-        child: Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: kGold, side: const BorderSide(color: kGold), minimumSize: const Size(0, 44)),
-              onPressed: () => openHotelResults(context,
-                  city: dest, cin: stay.$1, cout: stay.$2, adults: (search['a'] ?? 1) as int, children: (search['c'] ?? 0) as int),
-              icon: const FaIcon(FontAwesomeIcons.bed, size: 14),
-              label: Text('${s.t('tab_hotels')} • ${dest.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: kSky, side: const BorderSide(color: kSky), minimumSize: const Size(0, 44)),
-              onPressed: () => openCarsForTrip(context, dest, stay.$1, stay.$2),
-              icon: const FaIcon(FontAwesomeIcons.car, size: 14),
-              label: Text('${s.t('tab_cars')} • ${dest.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-            ),
-          ),
-        ]),
-      ),
-     ),
-    ]);
   }
 
   String _route() {
@@ -186,10 +144,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
           ),
         ],
       ),
-      body: Column(children: [
-        Expanded(child: WebPane(url: Links.flightResults(search, s.currency, s.lang), quiet: true)),
-        _linked(s),
-      ]),
+      body: SafeArea(top: false, child: WebPane(url: Links.flightResults(search, s.currency, s.lang), quiet: true)),
     );
   }
 }

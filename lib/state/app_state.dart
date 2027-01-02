@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/catalog.dart';
 import '../l10n/app_translations.dart';
 import '../models.dart';
 import '../services/api_service.dart';
@@ -37,6 +39,7 @@ class AppState extends ChangeNotifier {
   int tabIndex = 0;
   int imageTurn = 0; // يتغير مع كل فتح/عودة للرئيسية لتبديل صور البطاقات
   List<Map<String, dynamic>> alerts = [];
+  int promoSeed = 0; // صور بطاقتي الفنادق والسيارات: عشوائية عند كل تشغيل
   List<Map<String, dynamic>> saved = [];
   List<Map<String, dynamic>> recents = [];
   List<Airport> recentAirports = [];
@@ -92,6 +95,11 @@ class AppState extends ChangeNotifier {
 
     imageTurn = (p.getInt('img_turn') ?? 0) + 1;
     p.setInt('img_turn', imageTurn);
+    final lastSeed = p.getInt('promo_seed') ?? 0;
+    // إزاحة من 1 إلى 11 على 12 ← صورة مختلفة دائماً عن التشغيل السابق (3 و4 صور)
+    // فروق لا تقبل القسمة على 3 أو 4 كي تتغير صورتا البطاقتين معاً
+    promoSeed = (lastSeed + const [1, 2, 5, 7, 10, 11][Random().nextInt(6)]) % 12;
+    p.setInt('promo_seed', promoSeed);
     alerts = _decode(p.getString('alerts'));
     saved = _decode(p.getString('saved'));
     recents = _decode(p.getString('recents'));
@@ -191,14 +199,7 @@ class AppState extends ChangeNotifier {
   }
 
   // ===== المدن =====
-  City? cityByCode(String code) {
-    for (final c in kCountries) {
-      for (final x in c.cities) {
-        if (x.code == code) return x;
-      }
-    }
-    return null;
-  }
+  City? cityByCode(String code) => Catalog.city(code);
 
   String cityName(String code) => cityByCode(code)?.name(lang) ?? (_originPicked?.code == code ? _originPicked!.title : code);
 

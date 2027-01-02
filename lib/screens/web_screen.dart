@@ -118,7 +118,10 @@ class _WebPaneState extends State<WebPane> {
     if (!url.contains('results.html')) return;
     try {
       await _c.runJavaScript(
-          "(function(){if(document.getElementById('alhApp')||!document.head)return;var s=document.createElement('style');s.id='alhApp';s.textContent='.rs-head,.rs-foot,#rsEdit,#rsFav{display:none!important}';document.head.appendChild(s)})()");
+          "(function(){if(document.getElementById('alhApp')||!document.head)return;var s=document.createElement('style');s.id='alhApp';s.textContent='.rs-head,.rs-foot,#rsEdit,#rsFav,#rsSum,#rsStatus{display:none!important}';document.head.appendChild(s);"
+          // حذف نص "ما زالت النتائج قيد التحميل" مع إبقاء أي تنبيه أو رابط آخر في المربع نفسه
+          "function c(){var h=document.getElementById('rsHint');if(!h)return;var x=false;for(var i=h.childNodes.length-1;i>=0;i--){var n=h.childNodes[i];if(n.nodeType===3&&/ما زالت النتائج|Results are still|Sonuçlar hâlâ/.test(n.nodeValue)){h.removeChild(n);x=true}}if(x&&!h.textContent.trim())h.style.display='none'}"
+          "new MutationObserver(c).observe(document.documentElement,{childList:true,subtree:true,characterData:true});c()})()");
     } catch (_) {}
   }
 

@@ -72,4 +72,11 @@ const Map<String, Map<String, String>> kUxTr = {
   'ux_licenses': {'ar': 'تراخيص الطرف الثالث', 'en': 'Third-party licences', 'tr': 'Üçüncü taraf lisansları'},
   'ux_access': {'ar': 'بيان سهولة الوصول', 'en': 'Accessibility statement', 'tr': 'Erişilebilirlik beyanı'},
   'ux_access_body': {'ar': 'نعمل على أن يكون التطبيق سهل الاستخدام: يدعم العربية من اليمين إلى اليسار والإنجليزية والتركية وإعدادات حجم الخط في جهازك. بعض صفحات الشركاء خارج تحكمنا. إن واجهت صعوبة فراسلنا عبر واتساب.', 'en': 'We aim to keep the app easy to use: it supports right-to-left Arabic, English, Turkish and your device font size. Some partner pages are outside our control. If something is hard to use, message us on WhatsApp.', 'tr': 'Uygulamayı kolay kullanılır tutmayı amaçlıyoruz: sağdan sola Arapça, İngilizce, Türkçe ve cihaz yazı boyutunuz desteklenir. Bazı iş ortağı sayfaları kontrolümüz dışındadır. Zorluk yaşarsanız WhatsApp’tan yazın.'},
+  'ux_drops_lock': {'ar': 'تسجيل الدخول لرؤية Drops', 'en': 'Sign in to see Drops', 'tr': 'Drops’u görmek için giriş yapın'},
+  'ux_drops_lock_sub': {'ar': 'عروض رحلات ذهاب وإياب انخفضت أسعارها من مدينتك.', 'en': 'Round-trip fares that dropped from your city.', 'tr': 'Şehrinizden fiyatı düşen gidiş-dönüş uçuşlar.'},
+  'ux_drops_title': {'ar': 'الأسعار المنخفضة لليوم فقط - رحلات الذهاب والإياب التي انخفضت أسعارها بنسبة 20% على الأقل', 'en': 'Today’s low prices only - round trips that dropped by at least 20%', 'tr': 'Yalnızca bugünün düşük fiyatları - en az %20 düşen gidiş-dönüş uçuşlar'},
+  'ux_drop_upto': {'ar': 'انخفاض في السعر يصل إلى', 'en': 'Price drop of up to', 'tr': 'Fiyat düşüşü:'},
+  'ux_load_more': {'ar': 'عرض المزيد من الوجهات', 'en': 'Show more destinations', 'tr': 'Daha fazla destinasyon göster'},
+  'ux_hotels_promo_sub': {'ar': 'اعثر على إقامات فندقية تناسبك (وتناسب ميزانيتك).', 'en': 'Find hotel stays that suit you (and your budget).', 'tr': 'Size (ve bütçenize) uygun otel konaklamaları bulun.'},
+  'ux_cars_promo_sub': {'ar': 'تمتّع بمشاهدة كل شيء بسعر أقل، من الشواطئ المنعزلة إلى طرق ذات مناظر خلّابة.', 'en': 'See it all for less, from secluded beaches to scenic roads.', 'tr': 'Issız plajlardan manzaralı yollara, her şeyi daha uygun fiyata görün.'},
 };

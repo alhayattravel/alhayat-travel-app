@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -19,8 +20,11 @@ import 'flights_screen.dart';
 import 'hotels_screen.dart';
 
 const List<String> _featured = ['IST', 'DXB', 'CAI', 'LON', 'PAR', 'BKK', 'TBS', 'MLE', 'KUL', 'ROM'];
-const List<String> _hotelArt = ['Santorini', 'Maldives', 'Burj_Al_Arab', 'Amalfi_Coast', 'Bali'];
-const List<String> _carArt = ['Pacific_Coast_Highway', 'Stelvio_Pass', 'Great_Ocean_Road', 'Atlantic_Ocean_Road', 'Transfăgărășan'];
+String _unsplash(String id) => 'https://images.unsplash.com/photo-$id?fm=jpg&q=75&w=1080&auto=format&fit=crop';
+
+// صور مجانية برخصة Unsplash
+const List<String> _hotelArt = ['1790846069171-2ec595795141', '1792694350412-d65a35c60d3f', '1775176159036-9652b5b91a22'];
+const List<String> _carArt = ['1782067233578-5b8a3822c005', '1633604912043-85dafa12aa01', '1776142519474-9edba6839e5c', '1792708167296-31f954974022'];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -138,27 +142,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _promo(String wiki, String title, IconData icon, String dest, VoidCallback onTap) => Padding(
+  /// بطاقة طولية بنص علوي.
+  Widget _promo(String image, String title, String subtitle, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: SizedBox(
-            height: 170,
+            height: 440,
             child: Stack(fit: StackFit.expand, children: [
-              WikiImage(wiki),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x330A1128), Color(0xF00A1128)]))),
+              CachedNetworkImage(
+                imageUrl: _unsplash(image),
+                fit: BoxFit.cover,
+                placeholder: (_, __) => const ColoredBox(color: kField),
+                errorWidget: (_, __, ___) => const ColoredBox(color: kField),
+              ),
+              const DecoratedBox(
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Color(0xF00A1128), Colors.transparent]))),
               PositionedDirectional(
-                start: 14,
-                end: 14,
-                bottom: 14,
+                start: 18,
+                end: 18,
+                top: 18,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Row(children: [
-                    FaIcon(icon, size: 12, color: kGold),
-                    const SizedBox(width: 8),
-                    Text(dest, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
-                  ]),
+                  Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.4)),
+                  const SizedBox(height: 8),
+                  Text(subtitle, style: const TextStyle(fontSize: 14, height: 1.6)),
                 ]),
               ),
               Material(color: Colors.transparent, child: InkWell(onTap: onTap)),
@@ -269,8 +276,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           },
         ),
         const SizedBox(height: 8),
-        _promo(_hotelArt[s.imageTurn % _hotelArt.length], s.t('ux_hotels_promo'), FontAwesomeIcons.bed, dest.title, () => _openEngine(const HotelsScreen(), dest)),
-        _promo(_carArt[s.imageTurn % _carArt.length], s.t('ux_cars_promo'), FontAwesomeIcons.car, dest.title, () => _openEngine(const CarsScreen(), dest)),
+        _promo(_hotelArt[s.promoSeed % _hotelArt.length], s.t('ux_hotels_promo'), s.t('ux_hotels_promo_sub'), () => _openEngine(const HotelsScreen(), dest)),
+        _promo(_carArt[s.promoSeed % _carArt.length], s.t('ux_cars_promo'), s.t('ux_cars_promo_sub'), () => _openEngine(const CarsScreen(), dest)),
         const SizedBox(height: 20),
         Text(s.t('partners_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10)),
       ]),

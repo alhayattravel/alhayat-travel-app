@@ -54,16 +54,22 @@ class Deals {
     return r.expand((l) => l).where((f) => f.departureAt.length >= 10 && f.departureAt.substring(0, 10).compareTo(today) > 0).toList();
   }
 
-  static Future<Deal?> load(AppState s, String o, String d) {
+  static Future<Deal?> load(AppState s, String o, String d, {bool roundOnly = false}) {
     if (DateTime.now().difference(_since).inMinutes >= 10) {
       _memo.clear();
       _since = DateTime.now();
     }
-    return _memo.putIfAbsent('$o|$d|${s.currency}', () => _load(s, o, d));
+    return _memo.putIfAbsent('$o|$d|${s.currency}|$roundOnly', () => _load(s, o, d, roundOnly));
   }
 
-  static Future<Deal?> _load(AppState s, String o, String d) async {
-    final key = '$o|$d|${s.currency}';
+  static Future<List<FlightOffer>> _roundOffers(AppState s, String o, String d, String ym) async {
+    final today = ymd(DateTime.now());
+    final r = await s.api.flights(o: o, d: d, dep: ym, ret: ym, currency: s.currency, lang: s.lang);
+    return r.where((f) => f.roundTrip && f.departureAt.length >= 10 && f.returnAt.length >= 10 && f.departureAt.substring(0, 10).compareTo(today) > 0).toList();
+  }
+
+  static Future<Deal?> _load(AppState s, String o, String d, bool roundOnly) async {
+    final key = '$o|$d|${s.currency}|$roundOnly';
     while (_running >= 3) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
@@ -72,7 +78,8 @@ class Deals {
       final now = DateTime.now();
       final all = <FlightOffer>[];
       for (var k = 0; k < 2; k++) {
-        all.addAll(await monthOffers(s, o, d, month(DateTime(now.year, now.month + k, 1)), lean: true));
+        final ym = month(DateTime(now.year, now.month + k, 1));
+        all.addAll(roundOnly ? await _roundOffers(s, o, d, ym) : await monthOffers(s, o, d, ym, lean: true));
       }
       if (all.isEmpty) return null;
       all.sort((a, b) => a.price.compareTo(b.price));

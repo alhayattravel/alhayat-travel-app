@@ -214,6 +214,27 @@ class ApiService {
     return _carPost(q.body(currency, puLoc: hit.loc));
   }
 
+  // ===== اكتشاف الوجهات =====
+  /// /flights بلا وجهة: إن دعمه الخادم أعاد وجهات متعددة من مدينة الانطلاق، وإلا قائمة فارغة.
+  Future<List<String>> destinationsFrom(String origin) async {
+    final now = DateTime.now();
+    final out = <String>{};
+    for (final q in [
+      {'origin': origin},
+      {'origin': origin, 'departure_at': '${now.year}-${now.month.toString().padLeft(2, '0')}'},
+    ]) {
+      try {
+        final j = await _get('/flights', {...q, 'currency': 'usd', 'locale': 'en'});
+        final list = j is List ? j : (j is Map && j['data'] is List ? j['data'] as List : const []);
+        for (final m in list.whereType<Map>()) {
+          final d = '${m['destination'] ?? ''}'.toUpperCase();
+          if (RegExp(r'^[A-Z]{3}$').hasMatch(d) && d != origin) out.add(d);
+        }
+      } catch (_) {}
+    }
+    return out.toList();
+  }
+
   // ===== eSIM =====
   static const String esimPath = '/api/esim/plans';
 

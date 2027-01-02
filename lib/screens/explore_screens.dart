@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../data/catalog.dart';
 import '../models.dart';
 import '../services/deals.dart';
 import '../site_data.dart';
@@ -66,7 +67,22 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
+  static const int _page = 12;
   final Set<String> filters = {};
+  int limit = _page;
+  String _origin = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = Provider.of<AppState>(context);
+    if (s.originCode == _origin) return;
+    _origin = s.originCode;
+    limit = _page;
+    Catalog.discover(s.api, _origin).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   void _toggle(String k) => setState(() => filters.contains(k) ? filters.remove(k) : filters.add(k));
 
@@ -75,11 +91,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final country = widget.country;
+    // الدولة نفسها من الدليل (قد تكون اكتُشفت فيها مدن جديدة)
+    final country = widget.country == null ? null : Catalog.countries.firstWhere((c) => c.iso == widget.country!.iso, orElse: () => widget.country!);
     // لكل عنصر: قائمة رموز المدن التي يُحسب منها أقل سعر
     final entries = <(Country, List<City>)>[];
     if (country == null) {
-      for (final c in kCountries) {
+      for (final c in Catalog.countries) {
         final cities = c.cities.where((x) => x.code != s.originCode).toList();
         if (cities.isNotEmpty && _themeOk(cities.map((x) => x.code))) entries.add((c, cities.take(2).toList()));
       }
@@ -88,7 +105,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (x.code != s.originCode && _themeOk([x.code])) entries.add((country, [x]));
       }
     }
-    final codes = [for (final e in entries) for (final x in e.$2) x.code];
+    final more = limit < entries.length;
+    final codes = [for (final e in entries.take(limit)) for (final x in e.$2) x.code];
 
     return Scaffold(
       appBar: AppBar(
@@ -111,12 +129,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 return b;
               }
 
-              var list = [for (final e in entries) (e.$1, e.$2, best(e.$2))];
+              var list = [for (final e in entries.take(limit)) (e.$1, e.$2, best(e.$2))];
               if (filters.contains('ux_f_direct')) list = list.where((e) => e.$3 != null && e.$3!.offer.totalStops == 0).toList();
               // لا نعرض وجهة بلا رحلات بعد اكتمال التحميل
               if (done) list = list.where((e) => e.$3 != null).toList();
               if (done && filters.contains('ux_f_cheap')) list.sort((a, b) => a.$3!.price.compareTo(b.$3!.price));
-              if (list.isEmpty) {
+              if (list.isEmpty && !(done && more)) {
                 return Center(
                   child: done
                       ? Padding(padding: const EdgeInsets.all(32), child: Text(s.t('ux_no_match'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted)))
@@ -125,8 +143,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
               }
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                itemCount: list.length,
+                itemCount: list.length + (done && more ? 1 : 0),
                 itemBuilder: (_, i) {
+                  if (i == list.length) {
+                    return GoldButton(label: s.t('ux_load_more'), outlined: true, onPressed: () => setState(() => limit += _page));
+                  }
                   final (c, cities, d) = list[i];
                   final city = cities.first;
                   return Padding(
