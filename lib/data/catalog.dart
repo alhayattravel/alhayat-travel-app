@@ -56,7 +56,7 @@ class Catalog {
 
             final en = await get('en');
             final local = lang == 'en' ? en : await get(lang);
-            compact = await compute(_compactCities, (en, local));
+            compact = await compute<(String, String), String>(_compactCities, (en, local));
             await sp.setString(key, compact);
           }
           _merge(jsonDecode(compact) as Map<String, dynamic>, lang);
