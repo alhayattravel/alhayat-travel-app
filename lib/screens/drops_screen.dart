@@ -200,12 +200,16 @@ class _DropsFeedState extends State<_DropsFeed> {
                         ? Center(
                             child: done
                                 ? Text(s.t('load_error'), style: const TextStyle(color: kMuted))
-                                : const CircularProgressIndicator(color: kGold),
+                                : const Row(children: [
+                                    Expanded(child: ShimmerBox(height: 220)),
+                                    SizedBox(width: 8),
+                                    Expanded(child: ShimmerBox(height: 220)),
+                                  ]),
                           )
                         : ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: top.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 10),
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
                             itemBuilder: (_, i) {
                               final d = top[i];
                               return SizedBox(
@@ -232,7 +236,7 @@ class _DropsFeedState extends State<_DropsFeed> {
                   itemBuilder: (_, i) => _FeedCard(key: ValueKey(list[i].code), deal: list[i], onTap: () => _open(s, list[i])),
                 ),
                 SliverList.list(children: [
-                  if (!done) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator(color: kGold, minHeight: 2)),
+                  if (!done) const Padding(padding: EdgeInsets.only(top: 8), child: ListSkeleton(count: 2, height: 128)),
                   if (done && more) GoldButton(label: s.t('ux_load_more'), outlined: true, onPressed: () => setState(() => limit += _page)),
                   if (list.isNotEmpty)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(s.t('ux_drop_note'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 10.5, height: 1.7))),
@@ -265,7 +269,7 @@ class _FeedCard extends StatelessWidget {
     // لا تظهر عبارة الانخفاض إلا لما هو أقل فعلاً من المعتاد
     final dropped = deal.drop > 0;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Panel(
         padding: EdgeInsets.zero,
         onTap: onTap,
@@ -287,9 +291,9 @@ class _FeedCard extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(nameOf(s, deal.code), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                  if (c != null) Text(c.name(s.lang), style: const TextStyle(color: kMuted, fontSize: 12)),
-                  Text(deal.ret.isEmpty ? '${_months(s)} • ${s.t('oneway')}' : _months(s), style: const TextStyle(color: kMuted, fontSize: 12)),
+                  Text(nameOf(s, deal.code), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  if (c != null) Text(c.name(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+                  Text(deal.ret.isEmpty ? '${_months(s)} • ${s.t('oneway')}' : _months(s), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
                 ]),
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

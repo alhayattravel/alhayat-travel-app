@@ -9,18 +9,26 @@ const Color kField = Color(0xFF1A2546);
 const Color kLine = Color(0xFF2A3760);
 const Color kGold = Color(0xFFD4AF37);
 const Color kSky = Color(0xFFD4AF37);
-const Color kMuted = Color(0xFFB0B8C8);
+const Color kMuted = Color(0xFFA9B2C6);
+const Color kEdge = Color(0x17FFFFFF); // حد رفيع شبه شفاف حول البطاقات
 
+/// تلاشٍ مع انزلاق خفيف للأعلى.
 class _FadeTransitions extends PageTransitionsBuilder {
   const _FadeTransitions();
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
-      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child);
+      FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, .035), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      );
 }
 
 ThemeData appTheme() {
   final base = ThemeData.dark(useMaterial3: true);
-  OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c));
+  OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c));
   return base.copyWith(
     scaffoldBackgroundColor: kBg,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {

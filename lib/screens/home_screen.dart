@@ -127,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(10),
         onTap: () => openSaved(context, r),
         child: Row(children: [
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 58, height: 58, child: WikiImage(cityWiki(s, code)))),
+          ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 58, height: 58, child: WikiImage(cityWiki(s, code)))),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -144,10 +144,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// بطاقة طولية بنص علوي.
   Widget _promo(String image, String title, String subtitle, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.only(top: 16),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
+          child: Container(
+            foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kEdge)),
             height: 440,
             child: Stack(fit: StackFit.expand, children: [
               CachedNetworkImage(
@@ -157,7 +158,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 errorWidget: (_, __, ___) => const ColoredBox(color: kField),
               ),
               const DecoratedBox(
-                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Color(0xF00A1128), Colors.transparent]))),
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter, end: Alignment(0, .35), stops: [0, .55, 1], colors: [Color(0xF50A1128), Color(0xB30A1128), Colors.transparent]))),
               PositionedDirectional(
                 start: 18,
                 end: 18,
@@ -234,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               return ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
                   final code = list[i];
                   return SizedBox(
@@ -269,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => SizedBox(width: 200, child: DropCard(deal: list[i])),
               ),
             );

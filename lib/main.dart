@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -172,7 +173,10 @@ class _MainShellState extends State<MainShell> {
         ),
         child: NavigationBar(
           selectedIndex: i,
-          onDestinationSelected: s.goTab,
+          onDestinationSelected: (k) {
+            HapticFeedback.lightImpact();
+            s.goTab(k);
+          },
           destinations: [
             item(FontAwesomeIcons.house, 'nav_home'),
             item(FontAwesomeIcons.tags, 'ux_drops'),

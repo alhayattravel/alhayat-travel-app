@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
@@ -38,7 +39,13 @@ class GoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final VoidCallback? press = loading || onPressed == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          };
     final child = loading
         ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: outlined ? kGold : kNavy))
         : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -50,11 +57,11 @@ class GoldButton extends StatelessWidget {
       height: 52,
       child: outlined
           ? OutlinedButton(
-              onPressed: loading ? null : onPressed,
+              onPressed: press,
               style: OutlinedButton.styleFrom(foregroundColor: kGold, side: const BorderSide(color: kGold), shape: shape),
               child: child)
           : FilledButton(
-              onPressed: loading ? null : onPressed,
+              onPressed: press,
               style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, shape: shape),
               child: child),
     );
@@ -78,9 +85,9 @@ class PickField extends StatelessWidget {
       const SizedBox(height: 4),
       Material(
         color: kField,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: kLine)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kLine)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: SizedBox(
             height: 50,

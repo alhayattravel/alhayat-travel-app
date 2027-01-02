@@ -131,6 +131,7 @@ class _EsimScreenState extends State<EsimScreen> {
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: kNavy, foregroundColor: kGold),
             onPressed: () async {
+              HapticFeedback.lightImpact();
               await Clipboard.setData(const ClipboardData(text: _code));
               if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('ux_code_copied'))));
             },
@@ -208,15 +209,15 @@ class _EsimScreenState extends State<EsimScreen> {
             key: ValueKey(c.names['']),
             color: kCard,
             clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kLine)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kEdge)),
             child: InkWell(
               onTap: () => _plans(s, c, rates),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _image(c)),
+                Expanded(child: Hero(tag: c, child: _image(c))),
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_name(s, c), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                    Text(_name(s, c), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w900)),
                     Text('${s.t('from_lc')} ${_money(s, rates, c.minPriceUsd)}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
                   ]),
@@ -230,14 +231,65 @@ class _EsimScreenState extends State<EsimScreen> {
   }
 
   /// باقات الدولة المختارة في نافذة من الأسفل.
-  Future<void> _plans(AppState s, EsimCountry sel, Map<String, double>? rates) => goldSheet(
+  /// تُعرض كنافذة سفلية، عبر مسار صفحة كي تنتقل صورة الدولة إليها (Hero).
+  Future<void> _plans(AppState s, EsimCountry sel, Map<String, double>? rates) => Navigator.push<void>(
         context,
-        ListView(padding: const EdgeInsets.all(16), children: [
-          Text(_name(s, sel), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 12),
+        PageRouteBuilder<void>(
+          opaque: false,
+          barrierDismissible: true,
+          barrierColor: Colors.black54,
+          transitionDuration: const Duration(milliseconds: 320),
+          transitionsBuilder: (_, a, __, child) => SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+            child: FadeTransition(opacity: a, child: child),
+          ),
+          pageBuilder: (ctx, _, __) => Align(
+            alignment: Alignment.bottomCenter,
+            child: Material(
+              color: kNavy,
+              clipBehavior: Clip.antiAlias,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)), side: BorderSide(color: kEdge)),
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * .86,
+                width: double.infinity,
+                child: Column(children: [
+                  // السحب للأسفل على الصورة أو زر × يغلق النافذة
+                  GestureDetector(
+                    onVerticalDragEnd: (d) {
+                      if ((d.primaryVelocity ?? 0) > 200) Navigator.pop(ctx);
+                    },
+                    child: SizedBox(
+                      height: 160,
+                      child: Stack(fit: StackFit.expand, children: [
+                        Hero(tag: sel, child: _image(sel)),
+                        const DecoratedBox(
+                            decoration: BoxDecoration(
+                                gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xF20A1128)]))),
+                        PositionedDirectional(
+                          top: 8,
+                          end: 8,
+                          child: IconButton.filled(
+                            style: IconButton.styleFrom(backgroundColor: const Color(0xB30A1128), foregroundColor: Colors.white),
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close, size: 20),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          start: 16,
+                          end: 16,
+                          bottom: 8,
+                          child: Text(_name(s, sel), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  Expanded(
+                    child: SafeArea(
+                      top: false,
+                      child: ListView(padding: const EdgeInsets.all(16), children: [
           for (final p in sel.plans)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 16),
               child: Panel(
                 child: Row(children: [
                   const FaIcon(FontAwesomeIcons.simCard, color: kGold),
@@ -253,13 +305,22 @@ class _EsimScreenState extends State<EsimScreen> {
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy),
-                    onPressed: () => openExternal(context, Uri.parse(p.buyUrl)),
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      openExternal(context, Uri.parse(p.buyUrl));
+                    },
                     child: Text(s.t('ux_buy'), style: const TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ]),
               ),
             ),
-        ]),
-        tall: true,
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
       );
 }

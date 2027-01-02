@@ -171,7 +171,7 @@ class _CarsScreenState extends State<CarsScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(12), border: Border.all(color: kLine)),
+                decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
                 child: Text(s.t('cx_info'), style: const TextStyle(fontSize: 12, color: kMuted, height: 1.6)),
               ),
             if (!over25)

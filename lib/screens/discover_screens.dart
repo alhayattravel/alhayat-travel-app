@@ -85,7 +85,7 @@ class RouteTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Panel(
         padding: const EdgeInsets.all(12),
         onTap: () => push(context, RouteExplorerScreen(o: o, d: d)),
@@ -93,7 +93,7 @@ class RouteTile extends StatelessWidget {
           SizedBox(
             width: 56,
             height: 56,
-            child: ClipRRect(borderRadius: BorderRadius.circular(14), child: WikiImage(s.cityByCode(d)?.wiki ?? d)),
+            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: WikiImage(s.cityByCode(d)?.wiki ?? d)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -181,7 +181,7 @@ class _DestCard extends StatelessWidget {
     final tips = d['region'] == 'tips';
     final best = pick(s.lang, '${d['bestAr']}', '${d['bestEn']}');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Panel(
         padding: EdgeInsets.zero,
         onTap: tips ? null : () => push(context, DestinationDetailScreen(d: d, all: all)),
@@ -226,7 +226,7 @@ class DestinationDetailScreen extends StatelessWidget {
   final List<Map<String, dynamic>> all;
 
   Widget _box(String title, IconData icon, String body) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 16),
         child: Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [FaIcon(icon, size: 14, color: kSky), const SizedBox(width: 8), Text(title, style: const TextStyle(fontWeight: FontWeight.w900))]),
@@ -267,7 +267,7 @@ class DestinationDetailScreen extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 14),
+                    margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(20)),
                     child: Text(pick(l, '${d['bestAr']}', '${d['bestEn']}'), style: const TextStyle(color: kNavy, fontWeight: FontWeight.w900, fontSize: 11)),
@@ -275,13 +275,13 @@ class DestinationDetailScreen extends StatelessWidget {
                 ),
               if (info != null) ...[
                 Container(
-                  margin: const EdgeInsets.only(bottom: 14),
+                  margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsetsDirectional.only(start: 14, top: 4, bottom: 4),
                   decoration: const BoxDecoration(border: BorderDirectional(start: BorderSide(color: kGold, width: 4))),
                   child: Text(pick(l, '${info['qAr']}', '${info['qEn']}'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, color: Color(0xFFFDE68A), height: 1.8)),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Text(pick(l, '${info['iAr']}', '${info['iEn']}'), style: const TextStyle(fontSize: 13.5, height: 2, color: Color(0xFFE2E8F0))),
                 ),
                 SectionTitle(s.t('special'), FontAwesomeIcons.star),
@@ -306,7 +306,7 @@ class DestinationDetailScreen extends StatelessWidget {
                     for (final f in (info['f'] as List))
                       Container(
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(14)),
+                        decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(pick(l, '${(f['k'] as List)[0]}', '${(f['k'] as List)[1]}'), style: const TextStyle(color: kMuted, fontSize: 10, fontWeight: FontWeight.w700)),
                           Expanded(child: Text(pick(l, '${(f['v'] as List)[0]}', '${(f['v'] as List)[1]}'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
@@ -319,7 +319,7 @@ class DestinationDetailScreen extends StatelessWidget {
                 _box(s.t('budget_tips'), FontAwesomeIcons.wallet, pick(l, '${info['bAr']}', '${info['bEn']}')),
               ] else
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Text(pick(l, '${d['descAr']}', '${d['descEn']}'), style: const TextStyle(fontSize: 13.5, height: 2, color: Color(0xFFE2E8F0))),
                 ),
               if (hl.isNotEmpty) ...[
@@ -347,7 +347,7 @@ class DestinationDetailScreen extends StatelessWidget {
               ],
               if (tip.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Panel(gold: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(s.t('insider_tip'), style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 6),
@@ -364,7 +364,7 @@ class DestinationDetailScreen extends StatelessWidget {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: others.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (_, i) => SizedBox(
                     width: 130,
                     child: ImageCard(
@@ -626,7 +626,7 @@ class _CityTicketsState extends State<CityTicketsScreen> {
       appBar: AppBar(title: Text('${s.t('cheapest_to')} ${widget.cityName}', style: const TextStyle(fontSize: 15)), actions: const [HeaderActions()]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (widget.wiki != null)
-          SizedBox(height: 140, child: ClipRRect(borderRadius: BorderRadius.circular(18), child: WikiImage(widget.wiki!))),
+          SizedBox(height: 140, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: WikiImage(widget.wiki!))),
         const SizedBox(height: 12),
         Text(widget.dep != null ? s.t('same_weekend_deals') : '${s.t('cheapest_upcoming')} $from', style: const TextStyle(color: kMuted, fontSize: 12)),
         const SizedBox(height: 10),
@@ -641,7 +641,7 @@ class _CityTicketsState extends State<CityTicketsScreen> {
             return Column(children: [
               for (final r in rows)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Panel(
                     padding: const EdgeInsets.all(12),
                     onTap: () => openFlights(context, searchFor(s, widget.o, widget.d, r.$2, r.$3)),
@@ -918,7 +918,7 @@ class _WeekendDealsState extends State<WeekendDealsScreen> {
                 if (list == null)
                   const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
                 else if (list.isEmpty)
-                  Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(s.t('no_deals'), style: const TextStyle(color: kMuted)))
+                  Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(s.t('no_deals'), style: const TextStyle(color: kMuted)))
                 else
                   GridView.count(
                     crossAxisCount: 2,
@@ -960,7 +960,7 @@ class PageScreen extends StatelessWidget {
             const SizedBox(height: 14),
             for (final sec in secs)
               Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${sec['h']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5)),

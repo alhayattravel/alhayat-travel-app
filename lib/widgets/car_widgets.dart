@@ -57,7 +57,7 @@ class CarImage extends StatelessWidget {
     final ph = Center(child: FaIcon(FontAwesomeIcons.car, color: Colors.white.withValues(alpha: .25), size: 34));
     return Container(
       height: height,
-      decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(16)),
       padding: const EdgeInsets.all(6),
       child: url.isEmpty ? ph : CachedNetworkImage(imageUrl: url, fit: fit, placeholder: (_, __) => ph, errorWidget: (_, __, ___) => ph),
     );
@@ -142,7 +142,7 @@ class MiniCarCard extends StatelessWidget {
         width: 250,
         margin: const EdgeInsetsDirectional.only(end: 10),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: kGold.withValues(alpha: .28))),
+        decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: kGold.withValues(alpha: .28))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           CarImage(o.image, height: 78),
           const SizedBox(height: 8),

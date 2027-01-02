@@ -105,25 +105,29 @@ String tripLine(AppState s, Deal d) {
 
 /// بطاقة وجهة: صورة، مدينة ودولة، شارة الانخفاض، التواريخ، السعر المعتاد مشطوباً والسعر الحالي.
 class DealCard extends StatelessWidget {
-  const DealCard({super.key, required this.title, required this.wiki, required this.onTap, this.deal, this.subtitle, this.loading = false, this.showDrop = false});
+  const DealCard({super.key, required this.title, required this.wiki, required this.onTap, this.deal, this.subtitle, this.loading = false, this.showDrop = false, this.heroTag});
   final String title, wiki;
   final String? subtitle;
   final Deal? deal;
   final bool loading, showDrop;
   final VoidCallback onTap;
+  final String? heroTag; // انتقال الصورة إلى صفحة التفاصيل
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final d = deal;
     return RepaintBoundary(
-      child: ClipRRect(
+      child: Container(
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kEdge)),
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(fit: StackFit.expand, children: [
-          WikiImage(wiki),
+          if (heroTag == null) WikiImage(wiki) else Hero(tag: heroTag!, child: WikiImage(wiki)),
           const DecoratedBox(
               decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment(0, -.3), end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xF00A1128)]))),
+                  gradient: LinearGradient(
+                      begin: Alignment(0, -.6), end: Alignment.bottomCenter, stops: [0, .55, 1], colors: [Colors.transparent, Color(0xB30A1128), Color(0xFA0A1128)]))),
           if (showDrop && d != null && d.drop > 0)
             PositionedDirectional(
               top: 10,
@@ -151,12 +155,15 @@ class DealCard extends StatelessWidget {
                   Text('${s.number(d.typical!)} ${s.currency}',
                       style: const TextStyle(color: kMuted, fontSize: 11, decoration: TextDecoration.lineThrough, decorationColor: kMuted)),
                 Text(s.fromPrice(d.price), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kGold, fontSize: 13, fontWeight: FontWeight.w900)),
-              ] else
-                Text(loading ? '…' : s.t('search_now'), style: const TextStyle(color: kGold, fontSize: 11, fontWeight: FontWeight.w800)),
+              ] else if (loading)
+                const Padding(padding: EdgeInsets.only(top: 8), child: ShimmerBox(width: 88, height: 12, radius: 8))
+              else
+                Text(s.t('search_now'), style: const TextStyle(color: kGold, fontSize: 11, fontWeight: FontWeight.w800)),
             ]),
           ),
           Material(color: Colors.transparent, child: InkWell(onTap: onTap)),
         ]),
+      ),
       ),
     );
   }

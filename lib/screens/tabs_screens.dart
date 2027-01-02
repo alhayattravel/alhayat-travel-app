@@ -61,7 +61,7 @@ class AdminOffers extends StatelessWidget {
     final price = '${o['price'] ?? ''}';
     final cur = _bi(o, 'currency', s.lang, 'AED');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 16),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(

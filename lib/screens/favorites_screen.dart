@@ -47,7 +47,7 @@ class FavoritesScreen extends StatelessWidget {
         const SizedBox(height: 10),
         for (final r in saved)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 16),
             child: SearchRow(
               search: r,
               trailing: IconButton(onPressed: () => s.toggleSaved(r), icon: const FaIcon(FontAwesomeIcons.solidHeart, size: 17, color: Color(0xFFF43F5E))),
@@ -95,7 +95,7 @@ class _AlertRowState extends State<_AlertRow> {
     var note = n == null ? '' : '${s.number(n)} $cur';
     if (n != null && base != null && n < base) note = '${s.t('ux_dropped')} ${s.number(base - n)} $cur';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 16),
       child: SearchRow(
         search: widget.alert,
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [

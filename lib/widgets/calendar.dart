@@ -228,7 +228,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(color: const Color(0xFF0F172A), border: Border.all(color: const Color(0xFF1E293B)), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: const Color(0xFF0F172A), border: Border.all(color: const Color(0xFF1E293B)), borderRadius: BorderRadius.circular(16)),
             child: Row(children: [
               for (final x in [('dates', T('التواريخ المحددة', 'Specific dates', 'Belirli tarihler')), ('flex', T('التواريخ المرنة', 'Flexible dates', 'Esnek tarihler'))])
                 Expanded(
@@ -303,7 +303,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFF0F172A),
               border: Border.all(color: act == k ? const Color(0xFF38BDF8) : const Color(0xFF334155), width: 1.5),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Row(children: [
               Expanded(
@@ -506,7 +506,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         const SizedBox(width: 12),
         FilledButton(
           onPressed: ok ? () => _continue(s) : null,
-          style: FilledButton.styleFrom(backgroundColor: kSky, foregroundColor: kNavy, minimumSize: const Size(120, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          style: FilledButton.styleFrom(backgroundColor: kSky, foregroundColor: kNavy, minimumSize: const Size(120, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
           child: Text(T('متابعة', 'Continue', 'Devam'), style: const TextStyle(fontWeight: FontWeight.w900)),
         ),
       ]),

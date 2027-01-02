@@ -113,7 +113,7 @@ class _OfflineView extends StatelessWidget {
                     backgroundColor: kGold,
                     foregroundColor: kNavy,
                     padding: const EdgeInsets.symmetric(horizontal: 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
                   child: busy
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: kNavy))

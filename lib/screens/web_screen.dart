@@ -8,6 +8,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../external.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/cards.dart';
 import '../widgets/common.dart';
 
 /// لوحة ويب مدمجة (بلا شريط تطبيق) لعرض النتائج الحيّة داخل شاشة أصلية.
@@ -136,7 +137,21 @@ class _WebPaneState extends State<WebPane> {
         child: AnimatedOpacity(
           opacity: _shown ? 0 : 1,
           duration: const Duration(milliseconds: 250),
-          child: widget.quiet ? const ColoredBox(color: kBg, child: SizedBox.expand()) : const BrandLoader(),
+          child: widget.quiet
+              ? TickerMode(
+                  enabled: !_shown,
+                  child: const ColoredBox(
+                    color: kBg,
+                    child: SizedBox.expand(
+                      child: SingleChildScrollView(
+                        physics: NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.all(16),
+                        child: ListSkeleton(count: 5, height: 112),
+                      ),
+                    ),
+                  ),
+                )
+              : const BrandLoader(),
         ),
       ),
       if (_failed)

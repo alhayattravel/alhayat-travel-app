@@ -110,7 +110,7 @@ class _CarsStripState extends State<CarsStrip> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 itemCount: 3,
-                itemBuilder: (_, __) => Container(width: 250, margin: const EdgeInsetsDirectional.only(end: 10, bottom: 12), decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(18))),
+                itemBuilder: (_, __) => Container(width: 250, margin: const EdgeInsetsDirectional.only(end: 10, bottom: 12), decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16))),
               ),
             )
           else ...[

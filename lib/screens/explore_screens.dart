@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -51,7 +52,10 @@ class FilterStrip extends StatelessWidget {
               backgroundColor: kCard,
               side: const BorderSide(color: kLine),
               labelStyle: TextStyle(color: selected.contains(k) ? kNavy : Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
-              onSelected: (_) => onTap(k),
+              onSelected: (_) {
+                HapticFeedback.lightImpact();
+                onTap(k);
+              },
             ),
           ),
       ]),
@@ -61,8 +65,9 @@ class FilterStrip extends StatelessWidget {
 
 /// المستوى 1 (الدول) عند country == null، والمستوى 2 (مدن الدولة) غير ذلك.
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key, this.country});
+  const ExploreScreen({super.key, this.country, this.heroTag, this.heroWiki});
   final Country? country;
+  final String? heroTag, heroWiki;
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
@@ -131,6 +136,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         actions: const [HeaderActions()],
       ),
       body: Column(children: [
+        if (widget.heroTag != null && widget.heroWiki != null) _HeroHeader(widget.heroTag!, widget.heroWiki!),
         originButton(context, s),
         FilterStrip(keys: _filters, selected: filters, onTap: _toggle),
         Expanded(
@@ -168,7 +174,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 return Center(
                   child: done
                       ? Padding(padding: const EdgeInsets.all(32), child: Text(s.t('ux_no_match'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted)))
-                      : const CircularProgressIndicator(color: kGold),
+                      : const Padding(padding: EdgeInsets.all(16), child: SingleChildScrollView(child: ListSkeleton(height: 180))),
                 );
               }
               return ListView.builder(
@@ -186,6 +192,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       height: 180,
                       child: DealCard(
                         key: ValueKey('ex|${c.iso}|${city.code}'),
+                        heroTag: country == null ? 'country|${c.iso}' : 'city|${city.code}',
                         title: country == null ? '${c.flag} ${c.name(s.lang)}' : city.name(s.lang),
                         subtitle: country == null ? null : c.name(s.lang),
                         wiki: cityWiki(s, city.code, s.imageTurn),
@@ -193,7 +200,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         loading: !done,
                         onTap: () => push(
                           context,
-                          country == null ? ExploreScreen(country: c) : CityDealsScreen(o: s.originCode, d: city.code, cityName: city.name(s.lang)),
+                          country == null
+                              ? ExploreScreen(country: c, heroTag: 'country|${c.iso}', heroWiki: cityWiki(s, city.code, s.imageTurn))
+                              : CityDealsScreen(
+                                  o: s.originCode, d: city.code, cityName: city.name(s.lang), heroTag: 'city|${city.code}', heroWiki: cityWiki(s, city.code, s.imageTurn)),
                         ),
                       ),
                     ),
@@ -246,26 +256,47 @@ class _LazyCardState extends State<_LazyCard> {
     final c = widget.country;
     final city = widget.cities.first;
     final landmark = widget.isCountry && !kCountries.any((k) => k.iso == c.iso) ? kIsoLandmarks[c.iso] : null;
+    final tag = widget.isCountry ? 'country|${c.iso}' : 'city|${city.code}';
+    final wiki = landmark ?? cityWiki(s, city.code, s.imageTurn);
     return DealCard(
+      heroTag: tag,
       title: widget.isCountry ? '${c.flag} ${c.name(s.lang)}' : city.name(s.lang),
       subtitle: widget.isCountry ? null : c.name(s.lang),
-      wiki: landmark ?? cityWiki(s, city.code, s.imageTurn),
+      wiki: wiki,
       deal: deal,
       loading: loading,
       onTap: () => push(
         context,
-        widget.isCountry ? ExploreScreen(country: c) : CityDealsScreen(o: s.originCode, d: city.code, cityName: city.name(s.lang)),
+        widget.isCountry
+            ? ExploreScreen(country: c, heroTag: tag, heroWiki: wiki)
+            : CityDealsScreen(o: s.originCode, d: city.code, cityName: city.name(s.lang), heroTag: tag, heroWiki: wiki),
       ),
     );
   }
+}
+
+/// صورة الوجهة أعلى صفحة التفاصيل (نهاية انتقال Hero).
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader(this.tag, this.wiki);
+  final String tag, wiki;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: SizedBox(
+          height: 128,
+          width: double.infinity,
+          child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Hero(tag: tag, child: WikiImage(wiki))),
+        ),
+      );
 }
 
 const List<String> _tripFilters = ['ux_f_cheap', 'ux_f_direct', 'ux_t_weekend', 'ux_t_long', 'ux_t_34', 'ux_t_week', 'ux_t_more'];
 
 /// المستوى 3: عروض رحلات الطيران إلى مدينة حسب الشهر ومدة الرحلة.
 class CityDealsScreen extends StatefulWidget {
-  const CityDealsScreen({super.key, required this.o, required this.d, required this.cityName});
+  const CityDealsScreen({super.key, required this.o, required this.d, required this.cityName, this.heroTag, this.heroWiki});
   final String o, d, cityName;
+  final String? heroTag, heroWiki;
   @override
   State<CityDealsScreen> createState() => _CityDealsState();
 }
@@ -321,6 +352,7 @@ class _CityDealsState extends State<CityDealsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('${s.t('ux_offers_to')} ${widget.cityName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
       body: Column(children: [
+        if (widget.heroTag != null && widget.heroWiki != null) _HeroHeader(widget.heroTag!, widget.heroWiki!),
         SizedBox(
           height: 50,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), children: [
@@ -334,10 +366,13 @@ class _CityDealsState extends State<CityDealsScreen> {
                   selectedColor: kGold,
                   backgroundColor: kCard,
                   labelStyle: TextStyle(color: month == i ? kNavy : Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
-                  onSelected: (_) => setState(() {
-                    month = i;
-                    _load();
-                  }),
+                  onSelected: (_) {
+                    HapticFeedback.lightImpact();
+                    setState(() {
+                      month = i;
+                      _load();
+                    });
+                  },
                 ),
               ),
           ]),
@@ -384,7 +419,7 @@ class _CityDealsState extends State<CityDealsScreen> {
   Widget _offer(AppState s, FlightOffer f) {
     final d = Deal(code: widget.d, offer: f);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Panel(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -395,7 +430,10 @@ class _CityDealsState extends State<CityDealsScreen> {
           Row(children: [
             Expanded(child: Text(s.fromPrice(f.price), style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 15))),
             FilledButton(
-              onPressed: () => openFlights(context, {...searchFor(s, widget.o, widget.d, d.dep, d.ret), 'dName': widget.cityName}),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                openFlights(context, {...searchFor(s, widget.o, widget.d, d.dep, d.ret), 'dName': widget.cityName});
+              },
               style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy),
               child: Text(s.t('ux_view_dates'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
             ),

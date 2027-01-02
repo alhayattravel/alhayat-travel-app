@@ -158,7 +158,7 @@ class _CarResultsScreenState extends State<CarResultsScreen> {
     final fav = favs.contains(CarFavs.favId(o));
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: kGold.withValues(alpha: .25))),
+      decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: kGold.withValues(alpha: .25))),
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.all(12),
@@ -203,7 +203,7 @@ class _CarResultsScreenState extends State<CarResultsScreen> {
               ),
               FilledButton(
                 onPressed: multi ? () => setState(() => isOpen ? open.remove(o.key) : open.add(o.key)) : (o.url.isEmpty ? null : () => bookCar(context, o)),
-                style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 child: Text(multi ? s.t('cx_det') : s.t('cx_book'), style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ]),
@@ -240,7 +240,7 @@ class _CarResultsScreenState extends State<CarResultsScreen> {
       return ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: 4,
-        itemBuilder: (_, __) => Container(height: 250, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10))),
+        itemBuilder: (_, __) => Container(height: 250, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10))),
       );
     }
     if (state == 'fail') {
@@ -419,11 +419,11 @@ class _CarFilterScreenState extends State<CarFilterScreen> {
             if (kinds[k] != null)
               InkWell(
                 onTap: () => setState(() => _tog(f.types, k)),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 child: Container(
                   width: 104,
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(14), border: Border.all(color: f.types.contains(k) ? kGold : kLine)),
+                  decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16), border: Border.all(color: f.types.contains(k) ? kGold : kLine)),
                   child: Column(children: [
                     SizedBox(height: 46, child: kinds[k]!.img.isEmpty ? const Center(child: FaIcon(FontAwesomeIcons.car, color: kMuted, size: 22)) : Image.network(kinds[k]!.img, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: FaIcon(FontAwesomeIcons.car, color: kMuted, size: 22)))),
                     const SizedBox(height: 4),
@@ -488,7 +488,7 @@ class _CarFilterScreenState extends State<CarFilterScreen> {
               flex: 2,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context, f),
-                style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: FilledButton.styleFrom(backgroundColor: kGold, foregroundColor: kNavy, minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 child: Text('${s.t('cx_show')} $_count ${s.t('cx_rcount')}', style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
